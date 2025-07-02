@@ -1,0 +1,9 @@
+[package]
+name = "hermesd"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "hermesd"
+path = "src/hermesd/main.rs"
+
