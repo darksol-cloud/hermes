@@ -5,5 +5,5 @@ edition = "2024"
 
 [[bin]]
 name = "hermesd"
-path = "src/hermesd/main.rs"
+path = "src/main.rs"
 

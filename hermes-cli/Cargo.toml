@@ -3,6 +3,11 @@ name = "hermes-cli"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "hermes-cli"
+path = "src/main.rs"
+
 [dependencies]
+hermes = { path = "../hermes" }
 clap = { version = "4.5.40", features = ["derive"] }
 
