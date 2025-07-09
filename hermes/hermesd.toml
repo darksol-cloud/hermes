@@ -1,0 +1,13 @@
+# Example hermesd configuration
+
+bgp_daemon = "bird"
+dtn_daemon = "ud3tn"
+
+[ud3tn]
+socket = "/var/run/ud3tn.sock"
+secret = "a secure something"
+
+[bird]
+socket = "/var/run/bird.sock"
+config = "/etc/bird/bird.conf"
+
