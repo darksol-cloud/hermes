@@ -1,18 +1,15 @@
 use clap::Parser;
+use std::str::FromStr;
 
-use hermes::{Eid, UriScheme};
+use hermes::types::{Eid, UriScheme};
 
 /// A CLI to propagate EID routing information to DTN protocol implementations.
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 struct Cli {
-    /// URI scheme
+    /// URI scheme and EID value
     #[arg(short, long)]
-    scheme: UriScheme,
-
-    /// EID value
-    #[arg(short, long)]
-    eid: Eid,
+    eid: String,
 
     /// Increase debug verbosity
     #[arg(short, long, action = clap::ArgAction::Count)]
@@ -22,16 +19,9 @@ struct Cli {
 fn main() {
     let cli = Cli::parse();
 
-    let eid = cli.eid.get_value();
-
-    let scheme = match cli.scheme {
-        UriScheme::Dtn => "dtn",
-        UriScheme::Ipn => "ipn",
-    };
+    let eid = Eid::from_str(&cli.eid).expect("Failed to parse EID URI");
 
     println!("{eid}");
-
-    println!("{}", scheme);
 
     // You can see how many times a particular flag or argument occurred
     // Note, only flags can have multiple occurrences
