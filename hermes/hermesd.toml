@@ -10,4 +10,3 @@ secret = "a secure something"
 [bird]
 socket = "/var/run/bird.sock"
 config = "/etc/bird/bird.conf"
-
