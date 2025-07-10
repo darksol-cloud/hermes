@@ -8,3 +8,4 @@ path = "src/lib.rs"
 
 [dependencies]
 clap = "4.5.40"
+tokio = { version = "1.46.1", features = ["net"] }

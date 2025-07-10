@@ -131,6 +131,9 @@ pub enum EidValue {
 impl FromStr for EidValue {
     type Err = DtnError;
 
+    // TODO: This code's extensibility is less than ideal. It should be refactored to allow for
+    // easy *and clean* addition of new URI schemes. TL;DR: don't hardcode the schemes validation
+    // here. Maybe in their own structs, and call them here.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         if s.starts_with("dtn://") {
             let value = &s[6..];
@@ -151,7 +154,7 @@ impl FromStr for EidValue {
             let demux_name = if parts[1].is_empty() {
                 None
             } else {
-                Some(DemuxName(parts[0].to_string()))
+                Some(DemuxName(parts[1].to_string()))
             };
 
             Ok(EidValue::DtnEidValue {
@@ -268,13 +271,13 @@ impl ClaKind {
 
 /// DTN Routing Information.
 pub struct DtnRoutingInfo {
-    cla: ClaKind,
-    eid: Eid,
+    pub cla: ClaKind,
+    pub eid: Eid,
 }
 
 pub struct BgpUpdateInfo {
-    flags: u8,                        // Path Attribute. Always of the form with 0b10XX_0000
-    code: u8, // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
-    afi: u16, // AFI for DTN is 23042
-    dtn_routing_info: DtnRoutingInfo, // CLA and EID
+    pub flags: u8, // Path Attribute. Always of the form with 0b10XX_0000
+    pub code: u8,  // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
+    pub afi: u16,  // AFI for DTN is 23042
+    pub dtn_routing_info: DtnRoutingInfo, // CLA and EID
 }

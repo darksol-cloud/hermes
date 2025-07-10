@@ -8,6 +8,8 @@ pub enum DtnError {
     InvalidNodeNbr(String),
     InvalidServiceNbr(String),
     InvalidDemuxName(String),
+
+    DtnSocketIoError(String),
 }
 
 impl fmt::Display for DtnError {
@@ -21,6 +23,17 @@ impl fmt::Display for DtnError {
                 write!(f, "Invalid service number: {}", service)
             }
             DtnError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {}", name),
+            DtnError::DtnSocketIoError(err) => {
+                write!(f, "DTN socket I/O error: {}", err)
+            }
         }
+    }
+}
+
+//TODO: Move this impl, and the corresponding enum variant, to its own sub error enum in the ud3tn
+//adapter module.
+impl From<std::io::Error> for DtnError {
+    fn from(err: std::io::Error) -> Self {
+        DtnError::DtnSocketIoError(err.to_string())
     }
 }
