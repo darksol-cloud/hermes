@@ -1,6 +1,8 @@
 [package]
 name = "hermes-cli"
 version = "0.1.0"
+authors = ["Théo Tchilinguirian <theo.tchlx@proton.me>"]
+description = "CLI to a Hermes DTN client"
 edition = "2024"
 
 [[bin]]
@@ -11,6 +13,9 @@ path = "src/main.rs"
 hermes = { path = "../hermes" }
 clap = { version = "4.5.40", features = ["derive"] }
 tokio = { version = "1.46.1", features = ["rt", "macros", "rt-multi-thread", "net"] }
-tempfile = "3.20.0"
 #TODO: remove tokio dependency net feature after MVP is done.
+prost = "0.14.1"
+
+[build-dependencies]
+prost-build = "0.14.1"
 

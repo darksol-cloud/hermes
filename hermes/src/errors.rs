@@ -10,6 +10,7 @@ pub enum DtnError {
     InvalidDemuxName(String),
 
     DtnSocketIoError(String),
+    ProtoDecodeError(String),
 }
 
 impl fmt::Display for DtnError {
@@ -25,6 +26,9 @@ impl fmt::Display for DtnError {
             DtnError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {}", name),
             DtnError::DtnSocketIoError(err) => {
                 write!(f, "DTN socket I/O error: {}", err)
+            }
+            DtnError::ProtoDecodeError(err) => {
+                write!(f, "Protobuf decode error: {}", err)
             }
         }
     }

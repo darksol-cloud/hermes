@@ -5,6 +5,7 @@ use std::str::FromStr;
 use hermes::errors::DtnError;
 use hermes::types::Eid;
 
+mod proto;
 mod socket;
 
 /// A CLI to propagate EID routing information to DTN protocol implementations.
@@ -19,9 +20,9 @@ struct Cli {
     #[arg(short, long)]
     socket: PathBuf,
 
-    /// uD3TN optional secret
+    /// uD3TN secret. Required (FIB control authentication type)
     #[arg(short = 'x', long)]
-    secret: Option<String>,
+    secret: String,
 
     /// Increase debug verbosity
     #[arg(short, long, action = clap::ArgAction::Count)]
@@ -34,16 +35,11 @@ async fn main() -> Result<(), DtnError> {
 
     let eid = Eid::from_str(&cli.eid).expect("Failed to parse EID URI");
     let socket = cli.socket.as_path();
-
-    let path = std::path::PathBuf::from(socket);
+    let secret = cli.secret.clone();
 
     println!("EID: {eid}");
     println!("Socket path: {}", socket.display());
-
-    match &cli.secret {
-        Some(secret) => println!("Secret provided"),
-        None => println!("Secret not provided"),
-    }
+    println!("Secret: {}... ;p", secret);
 
     // You can see how many times a particular flag or argument occurred
     // Note, only flags can have multiple occurrences
@@ -55,7 +51,11 @@ async fn main() -> Result<(), DtnError> {
         _ => println!("Debug more is DEBUG"),
     }
 
-    crate::socket::connect(socket).await?;
+    socket::connect(socket).await?;
+
+    let conn_conf = proto::create_connection_config(false, secret).await;
+
+    dbg!(conn_conf);
 
     Ok(())
 }
