@@ -9,8 +9,11 @@ pub enum DtnError {
     InvalidServiceNbr(String),
     InvalidDemuxName(String),
 
+    // ud3tn-specific errors
     DtnSocketIoError(String),
-    ProtoDecodeError(String),
+    ProtoDecodeError(String), // Or maybe WireDecode idk :3
+    ProtoEncodeError(String),
+    InvalidSocketInitByte(u8),
 }
 
 impl fmt::Display for DtnError {
@@ -29,6 +32,12 @@ impl fmt::Display for DtnError {
             }
             DtnError::ProtoDecodeError(err) => {
                 write!(f, "Protobuf decode error: {}", err)
+            }
+            DtnError::InvalidSocketInitByte(byte) => {
+                write!(f, "Invalid socket initial byte: {}", byte)
+            }
+            DtnError::ProtoEncodeError(err) => {
+                write!(f, "Protobuf encode error: {}", err)
             }
         }
     }
