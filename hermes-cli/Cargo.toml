@@ -12,11 +12,4 @@ path = "src/main.rs"
 [dependencies]
 hermes = { path = "../hermes" }
 clap = { version = "4.5.40", features = ["derive"] }
-tokio = { version = "1.46.1", features = ["rt", "macros", "rt-multi-thread", "net"] }
-#TODO: remove tokio dependency net feature after MVP is done.
-prost = "0.14.1"
-bytes = "1.10.1"
-
-[build-dependencies]
-prost-build = "0.14.1"
-
+tokio = { version = "1.46.1", features = ["rt", "macros", "rt-multi-thread"] }

@@ -3,12 +3,9 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use hermes::errors::DtnError;
-use hermes::types::Eid;
+use hermes::types::{Cla, DtnRoutingInfo, Eid};
 
-mod proto;
-mod socket;
-
-use proto::aap2;
+use hermes::dtn::adapters::ud3tn::{proto::aap2, socket};
 
 /// A CLI to propagate EID routing information to DTN protocol implementations.
 #[derive(Parser)]
@@ -40,7 +37,7 @@ async fn main() -> Result<(), DtnError> {
     let cli = Cli::parse();
 
     let eid = Eid::from_str(&cli.eid).expect("Failed to parse EID URI");
-    let cla = cli.cla.clone();
+    let cla = Cla::from_str(&cli.cla).expect("Failed to parse CLA");
     let socket = cli.socket.as_path();
     let secret = cli.secret.clone();
 
@@ -59,74 +56,10 @@ async fn main() -> Result<(), DtnError> {
         _ => println!("Debug more is DEBUG"),
     }
 
-    let mut stream = tokio::net::UnixStream::connect(socket).await?;
-
-    let initbyte = socket::read_initial_byte(&mut stream).await?;
-
-    if initbyte != socket::INIT_BYTE {
-        return Err(DtnError::InvalidSocketInitByte(initbyte));
-    }
-
-    dbg!(initbyte);
-
-    let msg_size = socket::read_varint(&mut stream).await?;
-
-    dbg!(msg_size);
-
-    let welcome = socket::read_welcome(&mut stream, msg_size).await?;
-    dbg!(welcome);
-
-    let config = aap2::ConnectionConfig {
-        is_subscriber: false,
-        auth_type: aap2::AuthType::FibControl.into(),
-        secret: secret.clone(),
-        endpoint_id: "dtn://hermes/test".to_string(),
-        ..Default::default()
+    let dtn_route = DtnRoutingInfo {
+        eid: eid.clone(),
+        cla: cla.clone(),
     };
-
-    let msg = aap2::AapMessage {
-        msg: Some(aap2::aap_message::Msg::Config(config)),
-    };
-
-    socket::send_msg(&mut stream, msg).await?;
-
-    println!("Sent connection config");
-
-    let msg_size = socket::read_varint(&mut stream).await?;
-
-    dbg!(msg_size);
-
-    let ack = socket::read_response(&mut stream, msg_size).await?;
-
-    dbg!(ack);
-
-    let link = aap2::Link {
-        status: aap2::LinkStatus::Up.into(),
-        peer_node_id: eid.to_string(),
-        peer_cla_addr: cla.clone(),
-        flag: aap2::LinkFlags::LinkFlagNone.into(), // Or is it Direct? Unclear.
-    };
-
-    let msg = aap2::AapMessage {
-        msg: Some(aap2::aap_message::Msg::Link(link)),
-    };
-
-    socket::send_msg(&mut stream, msg).await?;
-
-    println!("Sent link");
-
-    let msg_size = socket::read_varint(&mut stream).await?;
-
-    dbg!(msg_size);
-
-    let ack = socket::read_response(&mut stream, msg_size).await?;
-
-    dbg!(ack);
-
-    //socket::connect(socket).await?;
-
-    //let conn_conf = proto::create_connection_config(false, secret).await;
-    //dbg!(conn_conf);
 
     Ok(())
 }
