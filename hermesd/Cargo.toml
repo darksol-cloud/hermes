@@ -1,6 +1,8 @@
 [package]
 name = "hermesd"
 version = "0.1.0"
+authors = ["Théo Tchilinguirian <theo.tchlx@proton.me>"]
+description = "Daemon to exchange DTN routing information between a DTN and a BGP implementation"
 edition = "2024"
 
 [[bin]]
