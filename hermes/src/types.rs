@@ -2,6 +2,23 @@ use crate::errors::DtnError;
 use core::fmt;
 use std::str::FromStr;
 
+// ///////// DTN ROUTING INFORMATION STUFF ///////// //
+
+/// DTN Routing Information. Destination node EID, and next-hop CLA (kind and cla-specific address)
+pub struct DtnRoutingInfo {
+    pub eid: Eid,
+    pub cla: Cla,
+}
+
+pub struct BgpUpdateInfo {
+    pub flags: u8, // Path Attribute. Always of the form with 0b10XX_0000
+    pub code: u8,  // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
+    pub afi: u16,  // AFI for DTN is 23042
+    pub dtn_routing_info: DtnRoutingInfo, // CLA and EID
+}
+
+// ///////// EID STUFF ///////// //
+
 #[derive(Clone, Debug)]
 pub struct Eid {
     scheme: UriScheme,
@@ -36,8 +53,7 @@ impl fmt::Display for Eid {
     }
 }
 
-// ///////// URI SCHEMES STUFF ///////// //
-
+/// Supported URI schemes
 #[derive(Clone, Debug, clap::ValueEnum)]
 pub enum UriScheme {
     Dtn,
@@ -109,8 +125,6 @@ impl ServiceNbr {
         }
     }
 }
-
-// ///////// EID VALUE STUFF ///////// //
 
 /// Endpoint ID value
 #[derive(Clone, Debug)]
@@ -244,7 +258,38 @@ impl fmt::Display for EidValue {
     }
 }
 
-// ///////// ROUTING INFORMATION STUFF ///////// //
+// ///////// CLA STUFF ///////// //
+
+/// Supported CLA kinds
+#[derive(Clone, Debug)]
+pub struct Cla {
+    kind: ClaKind,
+    address: ClaAddress,
+}
+
+impl FromStr for Cla {
+    type Err = DtnError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let parts: Vec<&str> = s.splitn(2, ':').collect();
+        if parts.len() != 2 {
+            return Err(DtnError::InvalidClaFormat(
+                "CLA must be in the format 'kind:address'".to_string(),
+            ));
+        }
+
+        let kind = ClaKind::from_str(parts[0])?;
+        let address = ClaAddress::from_str(s)?;
+
+        Ok(Cla { kind, address })
+    }
+}
+
+impl fmt::Display for Cla {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}:{}", self.kind, self.address)
+    }
+}
 
 #[derive(Clone, Debug)]
 pub enum ClaKind {
@@ -256,28 +301,57 @@ pub enum ClaKind {
     LtpCl,
 }
 
-impl ClaKind {
-    pub fn get_value(&self) -> u8 {
-        match self {
-            ClaKind::TcpClV3IpV4 => 0,
-            ClaKind::TcpClV4 => 1,
-            ClaKind::UdpClV1 => 2,
-            ClaKind::UdpClV2 => 3,
-            ClaKind::MTcpCl => 4,
-            ClaKind::LtpCl => 5,
+impl FromStr for ClaKind {
+    type Err = DtnError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "tcpclv3ipv4" => Ok(ClaKind::TcpClV3IpV4),
+            "tcpclv4" => Ok(ClaKind::TcpClV4),
+            "udpclv1" => Ok(ClaKind::UdpClV1),
+            "udpclv2" => Ok(ClaKind::UdpClV2),
+            "mtcpcl" => Ok(ClaKind::MTcpCl),
+            "ltpcl" => Ok(ClaKind::LtpCl),
+            _ => Err(DtnError::InvalidClaKind(format!("Unknown CLA kind: {}", s))),
         }
     }
 }
 
-/// DTN Routing Information.
-pub struct DtnRoutingInfo {
-    pub cla: ClaKind,
-    pub eid: Eid,
+impl fmt::Display for ClaKind {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            ClaKind::TcpClV3IpV4 => write!(f, "tcpclv3ipv4"),
+            ClaKind::TcpClV4 => write!(f, "tcpclv4"),
+            ClaKind::UdpClV1 => write!(f, "udpclv1"),
+            ClaKind::UdpClV2 => write!(f, "udpclv2"),
+            ClaKind::MTcpCl => write!(f, "mtcpcl"),
+            ClaKind::LtpCl => write!(f, "ltpcl"),
+        }
+    }
 }
 
-pub struct BgpUpdateInfo {
-    pub flags: u8, // Path Attribute. Always of the form with 0b10XX_0000
-    pub code: u8,  // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
-    pub afi: u16,  // AFI for DTN is 23042
-    pub dtn_routing_info: DtnRoutingInfo, // CLA and EID
+/// CLA-specific address
+#[derive(Clone, Debug)]
+struct ClaAddress(String);
+
+//TODO: See https://gitlab.com/d3tn/ud3tn/-/issues/253 for the parsing!!!
+
+/// Retrieves a CLA address from a string representation that starts with a CLA kind
+impl FromStr for ClaAddress {
+    type Err = DtnError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.is_empty() {
+            return Err(DtnError::InvalidClaAddress(
+                "CLA address cannot be empty".to_string(),
+            ));
+        }
+        Ok(ClaAddress(s.to_string()))
+    }
+}
+
+impl fmt::Display for ClaAddress {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
 }
