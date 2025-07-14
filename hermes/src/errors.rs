@@ -2,18 +2,15 @@ use core::fmt;
 
 #[derive(Clone, Debug)]
 pub enum DtnError {
-    InvalidEidFormat(String),
     InvalidUriScheme(String),
     InvalidEidValue(String),
     InvalidNodeNbr(String),
     InvalidServiceNbr(String),
     InvalidDemuxName(String),
-
-    // ud3tn-specific errors
-    DtnSocketIoError(String),
-    ProtoDecodeError(String), // Or maybe WireDecode idk :3
-    ProtoEncodeError(String),
-    InvalidSocketInitByte(u8),
+    InvalidEidFormat(String),
+    InvalidClaKind(String),
+    InvalidClaAddress(String),
+    InvalidClaFormat(String),
 }
 
 impl fmt::Display for DtnError {
@@ -27,26 +24,15 @@ impl fmt::Display for DtnError {
                 write!(f, "Invalid service number: {}", service)
             }
             DtnError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {}", name),
-            DtnError::DtnSocketIoError(err) => {
-                write!(f, "DTN socket I/O error: {}", err)
+            DtnError::InvalidClaKind(kind) => {
+                write!(f, "Invalid CLA kind: {}", kind)
             }
-            DtnError::ProtoDecodeError(err) => {
-                write!(f, "Protobuf decode error: {}", err)
+            DtnError::InvalidClaAddress(address) => {
+                write!(f, "Invalid CLA address: {}", address)
             }
-            DtnError::InvalidSocketInitByte(byte) => {
-                write!(f, "Invalid socket initial byte: {}", byte)
-            }
-            DtnError::ProtoEncodeError(err) => {
-                write!(f, "Protobuf encode error: {}", err)
+            DtnError::InvalidClaFormat(format) => {
+                write!(f, "Invalid CLA format: {}", format)
             }
         }
-    }
-}
-
-//TODO: Move this impl, and the corresponding enum variant, to its own sub error enum in the ud3tn
-//adapter module.
-impl From<std::io::Error> for DtnError {
-    fn from(err: std::io::Error) -> Self {
-        DtnError::DtnSocketIoError(err.to_string())
     }
 }
