@@ -1,11 +1,13 @@
 use clap::Parser;
+use hermes::dtn::adapters::ud3tn::errors::Ud3tnError;
+use hermes::dtn::interface::DtnInterface;
 use std::path::PathBuf;
 use std::str::FromStr;
 
 use hermes::errors::DtnError;
 use hermes::types::{Cla, DtnRoutingInfo, Eid};
 
-use hermes::dtn::adapters::ud3tn::{proto::aap2, socket};
+use hermes::dtn::adapters::ud3tn::Ud3tn;
 
 /// A CLI to propagate EID routing information to DTN protocol implementations.
 #[derive(Parser)]
@@ -38,7 +40,7 @@ async fn main() -> Result<(), DtnError> {
 
     let eid = Eid::from_str(&cli.eid).expect("Failed to parse EID URI");
     let cla = Cla::from_str(&cli.cla).expect("Failed to parse CLA");
-    let socket = cli.socket.as_path();
+    let socket = cli.socket;
     let secret = cli.secret.clone();
 
     println!("EID: {eid}");
@@ -56,10 +58,44 @@ async fn main() -> Result<(), DtnError> {
         _ => println!("Debug more is DEBUG"),
     }
 
+    // The new route to propagate
     let dtn_route = DtnRoutingInfo {
         eid: eid.clone(),
         cla: cla.clone(),
+        reachable: true,
     };
+
+    // Configure uD3TN AAPv2 writer client
+    let mut ud3tn_writer = Ud3tn::new(socket.clone(), secret.clone(), false).await;
+
+    ud3tn_writer.init().await?;
+
+    ud3tn_writer.write(dtn_route).await?;
+
+    // Experimental reader client code. It loops, but finds an EOF after some time, for some
+    // reason.
+    /*
+    // Configure uD3TN AAPv2 reader client
+    let mut ud3tn_reader = Ud3tn::new(socket.clone(), secret.clone(), true).await;
+
+    ud3tn_reader.init().await?;
+
+    loop {
+        match ud3tn_reader.read().await {
+            Ok(route) => {
+                dbg!(route);
+            }
+            Err(Ud3tnError::UnspecifiedLinkStatus) => {
+                println!("Encountered link with unspecified status, ignoring");
+                continue;
+            }
+            Err(e) => {
+                println!("Error reading route: {e}");
+                return Err(e.into());
+            }
+        }
+    }
+    */
 
     Ok(())
 }

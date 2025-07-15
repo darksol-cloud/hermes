@@ -4,17 +4,23 @@ use std::str::FromStr;
 
 // ///////// DTN ROUTING INFORMATION STUFF ///////// //
 
-/// DTN Routing Information. Destination node EID, and next-hop CLA (kind and cla-specific address)
+/// DTN Routing Information. Destination node EID, next-hop CLA (kind and cla-specific address) and
+/// route status (reachable, unreachable)
+#[derive(Clone, Debug)]
 pub struct DtnRoutingInfo {
     pub eid: Eid,
     pub cla: Cla,
+    pub reachable: bool, // Whether the route is reachable or not
 }
 
+#[derive(Clone, Debug)]
 pub struct BgpUpdateInfo {
-    pub flags: u8, // Path Attribute. Always of the form with 0b10XX_0000
-    pub code: u8,  // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
-    pub afi: u16,  // AFI for DTN is 23042
+    pub flags: u8,        // Path Attribute. Always of the form with 0b10XX_0000
+    pub code: u8, // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
+    pub afi: u16, // AFI for DTN is 23042
+    pub next_hop: String, // Next hop address
     pub dtn_routing_info: DtnRoutingInfo, // CLA and EID
+    pub reachable: bool, // Whether the route is reachable (MP_REACH_NLRI) or not (MP_UNREACH_NLRI)
 }
 
 // ///////// EID STUFF ///////// //
@@ -177,7 +183,8 @@ impl FromStr for EidValue {
             })
         } else if s.starts_with("dtn:") {
             let value = &s[4..];
-            if value == "none" {
+            if value == "none" || value == "storage" {
+                //TODO: "storage" may be uD3TN-specific
                 return Ok(EidValue::DtnEidValue {
                     node_name: None,
                     demux_name: None,
@@ -299,6 +306,7 @@ pub enum ClaKind {
     UdpClV2,
     MTcpCl,
     LtpCl,
+    Sqlite, //TODO: "storage" may be uD3TN-specific
 }
 
 impl FromStr for ClaKind {
@@ -306,12 +314,13 @@ impl FromStr for ClaKind {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "tcpclv3ipv4" => Ok(ClaKind::TcpClV3IpV4),
-            "tcpclv4" => Ok(ClaKind::TcpClV4),
-            "udpclv1" => Ok(ClaKind::UdpClV1),
-            "udpclv2" => Ok(ClaKind::UdpClV2),
-            "mtcpcl" => Ok(ClaKind::MTcpCl),
-            "ltpcl" => Ok(ClaKind::LtpCl),
+            "tcpv3" => Ok(ClaKind::TcpClV3IpV4),
+            "tcpv4" => Ok(ClaKind::TcpClV4),
+            "udpv1" => Ok(ClaKind::UdpClV1),
+            "udpv2" => Ok(ClaKind::UdpClV2),
+            "mtcp" => Ok(ClaKind::MTcpCl),
+            "ltp" => Ok(ClaKind::LtpCl),
+            "sqlite" => Ok(ClaKind::Sqlite),
             _ => Err(DtnError::InvalidClaKind(format!("Unknown CLA kind: {}", s))),
         }
     }
@@ -320,12 +329,13 @@ impl FromStr for ClaKind {
 impl fmt::Display for ClaKind {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            ClaKind::TcpClV3IpV4 => write!(f, "tcpclv3ipv4"),
-            ClaKind::TcpClV4 => write!(f, "tcpclv4"),
-            ClaKind::UdpClV1 => write!(f, "udpclv1"),
-            ClaKind::UdpClV2 => write!(f, "udpclv2"),
-            ClaKind::MTcpCl => write!(f, "mtcpcl"),
-            ClaKind::LtpCl => write!(f, "ltpcl"),
+            ClaKind::TcpClV3IpV4 => write!(f, "tcpv3"),
+            ClaKind::TcpClV4 => write!(f, "tcpv4"),
+            ClaKind::UdpClV1 => write!(f, "udpv1"),
+            ClaKind::UdpClV2 => write!(f, "udpv2"),
+            ClaKind::MTcpCl => write!(f, "mtcp"),
+            ClaKind::LtpCl => write!(f, "ltp"),
+            ClaKind::Sqlite => write!(f, "sqlite"),
         }
     }
 }
@@ -352,6 +362,7 @@ impl FromStr for ClaAddress {
 
 impl fmt::Display for ClaAddress {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}", self.0)
+        let parts: Vec<&str> = self.0.splitn(2, ':').collect();
+        write!(f, "{}", parts[1])
     }
 }

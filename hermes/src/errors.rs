@@ -1,5 +1,7 @@
 use core::fmt;
 
+use crate::dtn::adapters::ud3tn::errors as ud3tn;
+
 #[derive(Clone, Debug)]
 pub enum DtnError {
     InvalidUriScheme(String),
@@ -11,6 +13,8 @@ pub enum DtnError {
     InvalidClaKind(String),
     InvalidClaAddress(String),
     InvalidClaFormat(String),
+
+    Ud3tnError(ud3tn::Ud3tnError),
 }
 
 impl fmt::Display for DtnError {
@@ -33,6 +37,15 @@ impl fmt::Display for DtnError {
             DtnError::InvalidClaFormat(format) => {
                 write!(f, "Invalid CLA format: {}", format)
             }
+            DtnError::Ud3tnError(e) => {
+                write!(f, "UD3TN error: {}", e)
+            }
         }
+    }
+}
+
+impl From<ud3tn::Ud3tnError> for DtnError {
+    fn from(e: ud3tn::Ud3tnError) -> Self {
+        DtnError::Ud3tnError(e)
     }
 }

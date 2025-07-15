@@ -1,11 +1,19 @@
 [package]
 name = "hermes"
 version = "0.1.0"
+authors = ["Théo Tchilinguirian <theo.tchlx@proton.me>"]
+description = "Hermes library to share DTN routing information between a DTN and a BGP implementation"
 edition = "2024"
 
 [lib]
 path = "src/lib.rs"
 
 [dependencies]
-clap = "4.5.40"
+clap = { version = "4.5.40", features = ["derive"] }
 tokio = { version = "1.46.1", features = ["net"] }
+prost = "0.14.1"
+bytes = "1.10.1"
+async-trait = "0.1.88"
+
+[build-dependencies]
+prost-build = "0.14.1"
