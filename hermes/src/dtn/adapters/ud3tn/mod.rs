@@ -83,7 +83,11 @@ impl Ud3tn {
             msg: Some(aap2::aap_message::Msg::Config(config)),
         };
 
-        socket::send_msg(&mut self.socket_stream, msg).await?;
+        socket::send_msg(
+            &mut self.socket_stream,
+            socket::SendableMessage::AapMessage(msg),
+        )
+        .await?;
         println!("Sent connection config");
 
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
@@ -118,6 +122,21 @@ impl DtnInterface for Ud3tn {
         };
         dbg!(&link);
 
+        // Send back AAPResponse
+
+        let response = aap2::AapResponse {
+            response_status: aap2::ResponseStatus::Ack.into(),
+        };
+
+        socket::send_msg(
+            &mut self.socket_stream,
+            socket::SendableMessage::AapResponse(response),
+        )
+        .await?;
+        println!("Sent Ack response");
+
+        // Build DtnRoutingInfo from the Link message
+
         let reachable: bool;
 
         if link.status == aap2::LinkStatus::Up.into() {
@@ -127,7 +146,7 @@ impl DtnInterface for Ud3tn {
         {
             reachable = false;
         } else if link.status == aap2::LinkStatus::Unspecified.into() {
-            dbg!("Link status is unspecified");
+            println!("Link status is unspecified");
             //TODO: I think we will receive another status for such link later
             return Err(Ud3tnError::UnspecifiedLinkStatus);
         } else {
@@ -136,12 +155,6 @@ impl DtnInterface for Ud3tn {
 
         let eid = Eid::from_str(&link.peer_node_id.clone()).expect("Failed to parse EID");
         let cla = Cla::from_str(&link.peer_cla_addr.clone()).expect("Failed to parse CLA");
-
-        // Send back AAPResponse
-
-        let response = aap2::AapResponse {
-            response_status: aap2::ResponseStatus::Ack.into(),
-        };
 
         Ok(DtnRoutingInfo {
             eid,
@@ -179,7 +192,11 @@ impl DtnInterface for Ud3tn {
             msg: Some(aap2::aap_message::Msg::Link(link)),
         };
 
-        socket::send_msg(&mut self.socket_stream, msg).await?;
+        socket::send_msg(
+            &mut self.socket_stream,
+            socket::SendableMessage::AapMessage(msg),
+        )
+        .await?;
         println!("Sent link");
 
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;

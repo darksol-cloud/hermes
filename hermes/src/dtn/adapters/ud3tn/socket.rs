@@ -18,6 +18,12 @@ use crate::dtn::adapters::ud3tn::{errors::Ud3tnError, proto::aap2};
 /// The initial byte sent before the Welcome message
 pub const INIT_BYTE: u8 = 0x2F;
 
+//
+pub(super) enum SendableMessage {
+    AapMessage(aap2::AapMessage),
+    AapResponse(aap2::AapResponse),
+}
+
 /// Try to read the initial AAPv2 byte from the UNIX socket stream
 pub(super) async fn read_initial_byte(stream: &mut UnixStream) -> Result<u8, Ud3tnError> {
     loop {
@@ -183,17 +189,31 @@ pub(super) async fn read_response(
     ))
 }
 
-/// Try to write an AAPv2 AAPMessage in the UNIX socket stream
-/// Used to send the ConnectionConfig and Link messages
+/// Try to write either an AAPv2 AAPMessage or AAPResponse in the UNIX socket stream
+/// Used to send the ConnectionConfig, Link messages and Ack responses
 pub(super) async fn send_msg(
     stream: &mut UnixStream,
-    msg: aap2::AapMessage,
+    msg: SendableMessage,
 ) -> Result<(), Ud3tnError> {
     // Calculate message length and prefix it to the message
-    let mut buf =
-        BytesMut::with_capacity(prost::length_delimiter_len(msg.encoded_len()) + msg.encoded_len());
-    msg.encode_length_delimited(&mut buf)
-        .map_err(|e| Ud3tnError::ProtoEncodeError(format!("Failed to encode AAP message: {e}")))?;
+    let mut buf = BytesMut::new();
+
+    match msg {
+        SendableMessage::AapMessage(m) => {
+            let len = prost::length_delimiter_len(m.encoded_len()) + m.encoded_len();
+            buf.reserve(len);
+            m.encode_length_delimited(&mut buf).map_err(|e| {
+                Ud3tnError::ProtoEncodeError(format!("Failed to encode AAP message: {e}"))
+            })?;
+        }
+        SendableMessage::AapResponse(r) => {
+            let len = prost::length_delimiter_len(r.encoded_len()) + r.encoded_len();
+            buf.reserve(len);
+            r.encode_length_delimited(&mut buf).map_err(|e| {
+                Ud3tnError::ProtoEncodeError(format!("Failed to encode AAP response: {e}"))
+            })?;
+        }
+    }
 
     let data = buf.freeze();
 

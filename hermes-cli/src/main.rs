@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use hermes::dtn::adapters::ud3tn::Ud3tn;
+use hermes::dtn::adapters::ud3tn::errors::Ud3tnError;
 use hermes::dtn::interface::DtnInterface;
 use hermes::errors::DtnError;
 use hermes::types::{Cla, DtnRoutingInfo, Eid};
@@ -44,7 +45,6 @@ async fn main() -> Result<(), DtnError> {
     println!("EID: {eid}");
     println!("CLA: {cla}");
     println!("Socket path: {}", socket.display());
-    println!("Secret: {}... ;p", secret);
 
     // You can see how many times a particular flag or argument occurred
     // Note, only flags can have multiple occurrences
@@ -70,30 +70,28 @@ async fn main() -> Result<(), DtnError> {
 
     ud3tn_writer.write(dtn_route).await?;
 
-    // Experimental reader client code. It loops, but finds an EOF after some time, for some
-    // reason.
+    // Working reader client code, left as a reference for the daemon implementation
     /*
-    // Configure uD3TN AAPv2 reader client
-    let mut ud3tn_reader = Ud3tn::new(socket.clone(), secret.clone(), true).await;
+        // Configure uD3TN AAPv2 reader client
+        let mut ud3tn_reader = Ud3tn::new(socket.clone(), secret.clone(), true).await;
 
-    ud3tn_reader.init().await?;
+        ud3tn_reader.init().await?;
 
-    loop {
-        match ud3tn_reader.read().await {
-            Ok(route) => {
-                dbg!(route);
-            }
-            Err(Ud3tnError::UnspecifiedLinkStatus) => {
-                println!("Encountered link with unspecified status, ignoring");
-                continue;
-            }
-            Err(e) => {
-                println!("Error reading route: {e}");
-                return Err(e.into());
+        loop {
+            match ud3tn_reader.read().await {
+                Ok(route) => {
+                    dbg!(route);
+                }
+                Err(Ud3tnError::UnspecifiedLinkStatus) => {
+                    println!("Encountered link with unspecified status, ignoring");
+                    continue;
+                }
+                Err(e) => {
+                    println!("Error reading route: {e}");
+                    return Err(e.into());
+                }
             }
         }
-    }
     */
-
     Ok(())
 }
