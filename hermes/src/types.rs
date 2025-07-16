@@ -102,16 +102,14 @@ pub struct DemuxName(String);
 #[derive(Clone, Debug)]
 pub struct NodeNbr(u8);
 
-impl NodeNbr {
-    pub fn new(value: u8) -> Result<Self, DtnError> {
-        if value < 10 {
-            Ok(NodeNbr(value))
-        } else {
-            Err(DtnError::InvalidNodeNbr(format!(
-                "Node number must be between 0 and 9, got: {}",
-                value
-            )))
-        }
+impl FromStr for NodeNbr {
+    type Err = DtnError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let num = s
+            .parse::<u8>()
+            .map_err(|_| DtnError::InvalidEidValue(format!("Invalid node number: {}", s)))?;
+        Ok(NodeNbr(num))
     }
 }
 
@@ -119,16 +117,14 @@ impl NodeNbr {
 #[derive(Clone, Debug)]
 pub struct ServiceNbr(u8);
 
-impl ServiceNbr {
-    pub fn new(value: u8) -> Result<Self, DtnError> {
-        if value < 10 {
-            Ok(ServiceNbr(value))
-        } else {
-            Err(DtnError::InvalidServiceNbr(format!(
-                "Service number must be between 0 and 9, got: {}",
-                value
-            )))
-        }
+impl FromStr for ServiceNbr {
+    type Err = DtnError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let num = s
+            .parse::<u8>()
+            .map_err(|_| DtnError::InvalidEidValue(format!("Invalid service number: {}", s)))?;
+        Ok(ServiceNbr(num))
     }
 }
 
@@ -209,15 +205,12 @@ impl FromStr for EidValue {
                 )));
             }
 
-            let node_nbr = NodeNbr::new(parts[0].parse().map_err(|_| {
-                DtnError::InvalidEidValue(format!("Invalid node number in IPN EID: {}", parts[0]))
-            })?)?;
-            let service_nbr = ServiceNbr::new(parts[1].parse().map_err(|_| {
-                DtnError::InvalidEidValue(format!(
-                    "Invalid service number in IPN EID: {}",
-                    parts[1]
-                ))
-            })?)?;
+            let node_nbr = NodeNbr::from_str(parts[0]).map_err(|_| {
+                DtnError::InvalidEidValue(format!("Invalid node number: {}", parts[0]))
+            })?;
+            let service_nbr = ServiceNbr::from_str(parts[1]).map_err(|_| {
+                DtnError::InvalidEidValue(format!("Invalid service number: {}", parts[1]))
+            })?;
 
             Ok(EidValue::IpnEidValue {
                 node_nbr,
