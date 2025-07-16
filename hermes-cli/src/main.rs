@@ -1,13 +1,11 @@
 use clap::Parser;
-use hermes::dtn::adapters::ud3tn::errors::Ud3tnError;
-use hermes::dtn::interface::DtnInterface;
 use std::path::PathBuf;
 use std::str::FromStr;
 
+use hermes::dtn::adapters::ud3tn::Ud3tn;
+use hermes::dtn::interface::DtnInterface;
 use hermes::errors::DtnError;
 use hermes::types::{Cla, DtnRoutingInfo, Eid};
-
-use hermes::dtn::adapters::ud3tn::Ud3tn;
 
 /// A CLI to propagate EID routing information to DTN protocol implementations.
 #[derive(Parser)]
