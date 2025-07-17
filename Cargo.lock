@@ -261,6 +261,7 @@ dependencies = [
 name = "hermesd"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "clap",
  "hermes",
  "serde",
