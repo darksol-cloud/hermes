@@ -70,28 +70,5 @@ async fn main() -> Result<(), DtnError> {
 
     ud3tn_writer.write(dtn_route).await?;
 
-    // Working reader client code, left as a reference for the daemon implementation
-    /*
-        // Configure uD3TN AAPv2 reader client
-        let mut ud3tn_reader = Ud3tn::new(socket.clone(), secret.clone(), true).await;
-
-        ud3tn_reader.init().await?;
-
-        loop {
-            match ud3tn_reader.read().await {
-                Ok(route) => {
-                    dbg!(route);
-                }
-                Err(Ud3tnError::UnspecifiedLinkStatus) => {
-                    println!("Encountered link with unspecified status, ignoring");
-                    continue;
-                }
-                Err(e) => {
-                    println!("Error reading route: {e}");
-                    return Err(e.into());
-                }
-            }
-        }
-    */
     Ok(())
 }
