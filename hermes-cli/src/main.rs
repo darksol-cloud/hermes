@@ -3,7 +3,6 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use hermes::dtn::adapters::ud3tn::Ud3tn;
-use hermes::dtn::adapters::ud3tn::errors::Ud3tnError;
 use hermes::dtn::interface::DtnInterface;
 use hermes::errors::DtnError;
 use hermes::types::{Cla, DtnRoutingInfo, Eid};
@@ -64,7 +63,7 @@ async fn main() -> Result<(), DtnError> {
     };
 
     // Configure uD3TN AAPv2 writer client
-    let mut ud3tn_writer = Ud3tn::new(socket.clone(), secret.clone(), false).await;
+    let mut ud3tn_writer = Ud3tn::new(socket.clone(), secret.clone(), false).await?;
 
     ud3tn_writer.init().await?;
 

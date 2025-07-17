@@ -5,6 +5,7 @@ use core::fmt;
 pub enum Ud3tnError {
     InvalidSocketInitByte(u8),
     DtnSocketIoError(String),
+    ConnectionError(String),
     ProtoDecodeError(String),
     ProtoEncodeError(String),
     InvalidMessageType(String),
@@ -20,6 +21,9 @@ impl fmt::Display for Ud3tnError {
             }
             Ud3tnError::DtnSocketIoError(err) => {
                 write!(f, "DTN socket I/O error: {}", err)
+            }
+            Ud3tnError::ConnectionError(err) => {
+                write!(f, "Connection error: {}", err)
             }
             Ud3tnError::ProtoDecodeError(err) => {
                 write!(f, "Protobuf decode error: {}", err)

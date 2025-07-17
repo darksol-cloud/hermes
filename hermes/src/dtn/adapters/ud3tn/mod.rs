@@ -26,15 +26,27 @@ pub struct Ud3tn {
 
 impl Ud3tn {
     /// Instance a new uD3TN client connection configuration with the given socket path and secret
-    pub async fn new(socket_path: PathBuf, secret: String, is_subscriber: bool) -> Self {
-        Ud3tn {
-            socket_path: socket_path.clone(),
-            socket_stream: tokio::net::UnixStream::connect(&socket_path)
-                .await
-                .expect("Failed to connect to uD3TN socket"),
+    pub async fn new(
+        socket_path: PathBuf,
+        secret: String,
+        is_subscriber: bool,
+    ) -> Result<Self, Ud3tnError> {
+        let socket_stream = tokio::net::UnixStream::connect(&socket_path)
+            .await
+            .map_err(|e| {
+                Ud3tnError::ConnectionError(format!(
+                    "Failed to connect to uD3TN socket at {}: {}",
+                    socket_path.display(),
+                    e
+                ))
+            })?;
+
+        Ok(Ud3tn {
+            socket_path,
+            socket_stream,
             secret,
             is_subscriber,
-        }
+        })
     }
 
     /// Initialize the connection to the uD3TN AAPv2 socket with the given secret
