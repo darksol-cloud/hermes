@@ -3,7 +3,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::errors::DaemonError;
+use hermes::errors::DaemonError;
 
 /// TOML config file serde interface
 /// Represents the configuration file
@@ -88,11 +88,12 @@ pub(crate) async fn get_config_path() -> Result<PathBuf, DaemonError> {
 
     let config_path = PathBuf::from(hermesd_config);
 
-    assert!(
-        config_path.exists(),
-        "hermesd config file does not exist at: {}",
-        config_path.display()
-    );
+    // Return error if config file does not exist
+    if !config_path.exists() {
+        return Err(DaemonError::ConfigFileNotFound(
+            config_path.to_string_lossy().to_string(),
+        ));
+    }
 
     Ok(config_path)
 }
@@ -116,11 +117,11 @@ pub(crate) async fn validate_config(config: &Config) -> Result<ValidatedConfig, 
     let mut validated_config = ValidatedConfig {
         bgp_daemon: config.bgp_daemon.clone(),
         dtn_daemon: config.dtn_daemon.clone(),
-        bgp_config: BgpConfig::Bird(BirdConf {
+        bgp_config: BgpConfigKind::Bird(BirdConf {
             socket: PathBuf::new(),
             config: PathBuf::new(),
         }),
-        dtn_config: DtnConfig::Ud3tn(Ud3tnConf {
+        dtn_config: DtnConfigKind::Ud3tn(Ud3tnConf {
             socket: PathBuf::new(),
             secret: String::new(),
         }),

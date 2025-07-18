@@ -1,0 +1,51 @@
+pub mod config;
+
+use crate::config::{
+    BgpConfigKind, BgpDaemonKind, DtnConfigKind, DtnDaemonKind, get_config_path, load_config,
+    validate_config,
+};
+use hermes::dtn::{adapters::ud3tn, interface::DtnDaemonReader};
+use hermes::errors::DaemonError;
+
+#[tokio::main]
+async fn main() -> Result<(), DaemonError> {
+    let config_path = get_config_path().await?;
+    let config = load_config(config_path).await?;
+    let validated_config = validate_config(&config).await?;
+
+    dbg!(config);
+
+    // Start the BGP routines
+    match validated_config.bgp_daemon {
+        BgpDaemonKind::Bird => match validated_config.bgp_config {
+            BgpConfigKind::Bird(bird_conf) => {
+                let socket = bird_conf.socket;
+                let config = bird_conf.config;
+                //bird::init(socket, config).await?;
+            }
+        },
+    }
+
+    // Start the DTN routines
+    match validated_config.dtn_daemon {
+        DtnDaemonKind::Ud3tn => match validated_config.dtn_config {
+            DtnConfigKind::Ud3tn(ud3tn_conf) => {
+                let mut ud3tn_reader =
+                    ud3tn::Ud3tnReader::new(ud3tn_conf.socket, ud3tn_conf.secret).await?;
+
+                ud3tn_reader.init_reader().await?;
+
+                // Example usage of the writer. Will be called by event-driven BGP reader.
+                /*
+                use hermes::dtn::adapters::ud3tn::Ud3tn;
+
+                let ud3tn_writer = ud3tn::init_writer(socket.clone(), secret.clone()).await?;
+                let dtn_route = ud3tn::DtnRoutingInfo
+                ud3tn::send(&mut ud3tn_writer, dtn_route).await?;
+                */
+            }
+        },
+    }
+
+    Ok(())
+}

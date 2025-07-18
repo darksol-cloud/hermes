@@ -3,6 +3,44 @@ use core::fmt;
 use crate::dtn::adapters::ud3tn::errors as ud3tn;
 
 #[derive(Clone, Debug)]
+pub enum DaemonError {
+    ConfigFileNotFound(String),
+    ConfigParsingError(String),
+    ConfigValidationError(String),
+    InitializationError(String),
+
+    DtnError(DtnError),
+}
+
+impl fmt::Display for DaemonError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DaemonError::ConfigFileNotFound(file) => {
+                write!(f, "Configuration file not found: {}", file)
+            }
+            DaemonError::ConfigParsingError(msg) => {
+                write!(f, "Configuration parsing error: {}", msg)
+            }
+            DaemonError::ConfigValidationError(msg) => {
+                write!(f, "Configuration validation error: {}", msg)
+            }
+            DaemonError::InitializationError(msg) => {
+                write!(f, "Initialization error: {}", msg)
+            }
+            DaemonError::DtnError(e) => {
+                write!(f, "DTN error: {}", e)
+            }
+        }
+    }
+}
+
+impl From<DtnError> for DaemonError {
+    fn from(e: DtnError) -> Self {
+        DaemonError::DtnError(e)
+    }
+}
+
+#[derive(Clone, Debug)]
 pub enum DtnError {
     InvalidUriScheme(String),
     InvalidEidValue(String),

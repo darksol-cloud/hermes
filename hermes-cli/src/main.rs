@@ -2,9 +2,9 @@ use clap::Parser;
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use hermes::dtn::adapters::ud3tn::Ud3tn;
-use hermes::dtn::interface::DtnInterface;
-use hermes::errors::DtnError;
+use hermes::dtn::adapters::ud3tn::Ud3tnWriter;
+use hermes::dtn::interface::{DtnDaemonWriter, DtnInterfaceWriter};
+use hermes::errors::DaemonError;
 use hermes::types::{Cla, DtnRoutingInfo, Eid};
 
 /// A CLI to propagate EID routing information to DTN protocol implementations.
@@ -33,7 +33,7 @@ struct Cli {
 }
 
 #[tokio::main]
-async fn main() -> Result<(), DtnError> {
+async fn main() -> Result<(), DaemonError> {
     let cli = Cli::parse();
 
     let eid = Eid::from_str(&cli.eid).expect("Failed to parse EID URI");
@@ -63,9 +63,9 @@ async fn main() -> Result<(), DtnError> {
     };
 
     // Configure uD3TN AAPv2 writer client
-    let mut ud3tn_writer = Ud3tn::new(socket.clone(), secret.clone(), false).await?;
+    let mut ud3tn_writer = Ud3tnWriter::new(socket.clone(), secret.clone()).await?;
 
-    ud3tn_writer.init().await?;
+    ud3tn_writer.init_writer().await?;
 
     ud3tn_writer.write(dtn_route).await?;
 

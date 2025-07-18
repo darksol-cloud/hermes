@@ -9,52 +9,64 @@ use errors::Ud3tnError;
 use proto::aap2;
 
 use crate::{
-    dtn::interface::DtnInterface,
+    dtn::interface::{DtnDaemonReader, DtnDaemonWriter, DtnInterfaceReader, DtnInterfaceWriter},
+    errors::{DaemonError, DtnError},
     types::{Cla, DtnRoutingInfo, Eid},
 };
 
-/// Configuration of a client connection to a uD3TN AAPv2 socket
-pub struct Ud3tn {
+/// Configuration of a reader client connection to a uD3TN AAPv2 socket
+#[derive(Debug)]
+pub struct Ud3tnReader {
     socket_path: PathBuf,
     socket_stream: tokio::net::UnixStream,
     secret: String,
-    is_subscriber: bool,
+}
+
+/// Configuration of a writer client connection to a uD3TN AAPv2 socket
+#[derive(Debug)]
+pub struct Ud3tnWriter {
+    socket_path: PathBuf,
+    socket_stream: tokio::net::UnixStream,
+    secret: String,
 }
 
 //TODO: dbg!() into real debug thingy with debug levels. Maybe trace.
 //TODO: Handle negative Ack AAPResponse (rn we assume it is always positive)
 
-impl Ud3tn {
-    /// Instance a new uD3TN client connection configuration with the given socket path and secret
-    pub async fn new(
-        socket_path: PathBuf,
-        secret: String,
-        is_subscriber: bool,
-    ) -> Result<Self, Ud3tnError> {
+//TODO: Remove the unecessary &mut's
+
+//TODO: Break this into multiple files, and make sure the interfaces are used properly (like not
+//send just calling write and write doing all the hard work...) - All this to make sure it's
+//simpler for adapter-devs.
+
+impl Ud3tnReader {
+    /// Instance a new uD3TN reader client connection configuration with the given socket path and secret
+    pub async fn new(socket_path: PathBuf, secret: String) -> Result<Self, DtnError> {
         let socket_stream = tokio::net::UnixStream::connect(&socket_path)
             .await
             .map_err(|e| {
-                Ud3tnError::ConnectionError(format!(
-                    "Failed to connect to uD3TN socket at {}: {}",
+                DtnError::Ud3tnError(Ud3tnError::ConnectionError(format!(
+                    "Failed to connect reader client to uD3TN socket at {}: {}",
                     socket_path.display(),
                     e
-                ))
+                )))
             })?;
 
-        Ok(Ud3tn {
+        Ok(Ud3tnReader {
             socket_path,
             socket_stream,
             secret,
-            is_subscriber,
         })
     }
 
-    /// Initialize the connection to the uD3TN AAPv2 socket with the given secret
-    pub async fn init(&mut self) -> Result<(), errors::Ud3tnError> {
+    /// Initialize the reader connection to the uD3TN AAPv2 socket with the given secret
+    async fn init(&mut self) -> Result<(), DtnError> {
         // Read init byte
         let initbyte = socket::read_initial_byte(&mut self.socket_stream).await?;
         if initbyte != socket::INIT_BYTE {
-            return Err(Ud3tnError::InvalidSocketInitByte(initbyte));
+            return Err(DtnError::Ud3tnError(Ud3tnError::InvalidSocketInitByte(
+                initbyte,
+            )));
         }
         dbg!(initbyte);
 
@@ -67,9 +79,8 @@ impl Ud3tn {
         let welcome = match msg.msg {
             Some(aap2::aap_message::Msg::Welcome(welcome)) => welcome,
             _ => {
-                return Err(Ud3tnError::InvalidMessageType(format!(
-                    "Expected Welcome message, got: {:?}",
-                    msg.msg
+                return Err(DtnError::Ud3tnError(Ud3tnError::InvalidMessageType(
+                    format!("Expected Welcome message, got: {:?}", msg.msg),
                 )));
             }
         };
@@ -77,14 +88,90 @@ impl Ud3tn {
 
         // Configure the client
 
-        let endpoint_id: String = if self.is_subscriber {
-            "dtn://hermes/reader".to_string()
-        } else {
-            "dtn://hermes/writer".to_string()
-        };
+        let endpoint_id: String = "dtn://hermes/reader".to_string();
 
         let config = aap2::ConnectionConfig {
-            is_subscriber: self.is_subscriber,
+            is_subscriber: true,
+            auth_type: aap2::AuthType::FibControl.into(),
+            secret: self.secret.clone(),
+            endpoint_id,
+            ..Default::default()
+        };
+
+        let msg = aap2::AapMessage {
+            msg: Some(aap2::aap_message::Msg::Config(config)),
+        };
+
+        socket::send_msg(
+            &mut self.socket_stream,
+            socket::SendableMessage::AapMessage(msg),
+        )
+        .await?;
+        println!("Sent connection config");
+
+        let msg_size = socket::read_varint(&mut self.socket_stream).await?;
+        dbg!(msg_size);
+
+        let ack = socket::read_response(&mut self.socket_stream, msg_size).await?;
+        dbg!(ack);
+
+        Ok(())
+    }
+}
+
+impl Ud3tnWriter {
+    /// Instance a new uD3TN writer client connection configuration with the given socket path and secret
+    pub async fn new(socket_path: PathBuf, secret: String) -> Result<Self, DtnError> {
+        let socket_stream = tokio::net::UnixStream::connect(&socket_path)
+            .await
+            .map_err(|e| {
+                DtnError::Ud3tnError(Ud3tnError::ConnectionError(format!(
+                    "Failed to connect writer client to uD3TN socket at {}: {}",
+                    socket_path.display(),
+                    e
+                )))
+            })?;
+
+        Ok(Ud3tnWriter {
+            socket_path,
+            socket_stream,
+            secret,
+        })
+    }
+
+    /// Initialize the writer connection to the uD3TN AAPv2 socket with the given secret
+    async fn init(&mut self) -> Result<(), DtnError> {
+        // Read init byte
+        let initbyte = socket::read_initial_byte(&mut self.socket_stream).await?;
+        if initbyte != socket::INIT_BYTE {
+            return Err(DtnError::Ud3tnError(Ud3tnError::InvalidSocketInitByte(
+                initbyte,
+            )));
+        }
+        dbg!(initbyte);
+
+        // Read Welcome message
+        let msg_size = socket::read_varint(&mut self.socket_stream).await?;
+        dbg!(msg_size);
+
+        let msg = socket::read_msg(&mut self.socket_stream, msg_size).await?;
+
+        let welcome = match msg.msg {
+            Some(aap2::aap_message::Msg::Welcome(welcome)) => welcome,
+            _ => {
+                return Err(DtnError::Ud3tnError(Ud3tnError::InvalidMessageType(
+                    format!("Expected Welcome message, got: {:?}", msg.msg),
+                )));
+            }
+        };
+        dbg!(welcome);
+
+        // Configure the client
+
+        let endpoint_id: String = "dtn://hermes/writer".to_string();
+
+        let config = aap2::ConnectionConfig {
+            is_subscriber: false,
             auth_type: aap2::AuthType::FibControl.into(),
             secret: self.secret.clone(),
             endpoint_id,
@@ -113,11 +200,9 @@ impl Ud3tn {
 }
 
 #[async_trait::async_trait]
-impl DtnInterface for Ud3tn {
-    type Err = errors::Ud3tnError;
-
+impl DtnInterfaceReader for Ud3tnReader {
     /// Read a Link message from the uD3TN AAPv2 socket
-    async fn read(&mut self) -> Result<DtnRoutingInfo, Self::Err> {
+    async fn read(&mut self) -> Result<DtnRoutingInfo, DtnError> {
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
         dbg!(msg_size);
 
@@ -126,9 +211,8 @@ impl DtnInterface for Ud3tn {
         let link = match msg.msg {
             Some(aap2::aap_message::Msg::Link(link)) => link,
             _ => {
-                return Err(Ud3tnError::InvalidMessageType(format!(
-                    "Expected Link message, got: {:?}",
-                    msg.msg
+                return Err(DtnError::Ud3tnError(Ud3tnError::InvalidMessageType(
+                    format!("Expected Link message, got: {:?}", msg.msg),
                 )));
             }
         };
@@ -160,9 +244,11 @@ impl DtnInterface for Ud3tn {
         } else if link.status == aap2::LinkStatus::Unspecified.into() {
             println!("Link status is unspecified");
             //TODO: I think we will receive another status for such link later
-            return Err(Ud3tnError::UnspecifiedLinkStatus);
+            return Err(DtnError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus));
         } else {
-            return Err(Ud3tnError::InvalidLinkStatus(link.status.to_string()));
+            return Err(DtnError::Ud3tnError(Ud3tnError::InvalidLinkStatus(
+                link.status.to_string(),
+            )));
         }
 
         let eid = Eid::from_str(&link.peer_node_id.clone()).expect("Failed to parse EID");
@@ -174,9 +260,12 @@ impl DtnInterface for Ud3tn {
             reachable,
         })
     }
+}
 
+#[async_trait::async_trait]
+impl DtnInterfaceWriter for Ud3tnWriter {
     /// Send a Link message to the uD3TN AAPv2 socket
-    async fn write(&mut self, dtn_route: DtnRoutingInfo) -> Result<(), Self::Err> {
+    async fn write(&mut self, dtn_route: DtnRoutingInfo) -> Result<(), DtnError> {
         let eid: Eid = dtn_route.eid;
         let cla: Cla = dtn_route.cla;
 
@@ -219,6 +308,57 @@ impl DtnInterface for Ud3tn {
 
         //TODO: Handle negative responses here! Return Ok only if Ack is Ok.
 
+        Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl DtnDaemonReader for Ud3tnReader {
+    /// Prepares the uD3TN socket reader, and starts the loop to read DTN routing information from
+    /// the AAPv2 interface
+    async fn init_reader(&mut self) -> Result<(), DaemonError> {
+        // Configure uD3TN AAPv2 reader client
+        self.init().await.map_err(|e| {
+            DaemonError::InitializationError(format!("Failed to initialize uD3TN reader: {e}"))
+        })?;
+
+        loop {
+            // Read a route from the socket
+            match self.read().await {
+                Ok(route) => {
+                    dbg!(route);
+                    //TODO: Send it to the configured BGP daemon
+                }
+                //TODO: This is an error from the lib. But, if I don't use it here, do I ever use it?
+                //I'd like it wrapped in the daemonerror.
+                Err(DtnError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus)) => {
+                    println!("Encountered link with unspecified status, ignoring");
+                    continue;
+                }
+                Err(e) => {
+                    println!("Error reading route: {e}");
+                    return Err(e.into());
+                }
+            }
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl DtnDaemonWriter for Ud3tnWriter {
+    /// Prepares the uD3TN socket writer
+    async fn init_writer(&mut self) -> Result<(), DaemonError> {
+        // Configure uD3TN AAPv2 writer client
+        self.init().await.map_err(|e| {
+            DaemonError::InitializationError(format!("Failed to initialize uD3TN writer: {e}"))
+        })?;
+
+        Ok(())
+    }
+
+    /// Sends DTN routing information through the writer client
+    async fn send(&mut self, dtn_route: DtnRoutingInfo) -> Result<(), DaemonError> {
+        self.write(dtn_route).await?;
         Ok(())
     }
 }
