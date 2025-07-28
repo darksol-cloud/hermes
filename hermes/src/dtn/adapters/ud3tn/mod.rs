@@ -211,6 +211,7 @@ impl DtnInterfaceReader for Ud3tnReader {
         let link = match msg.msg {
             Some(aap2::aap_message::Msg::Link(link)) => link,
             _ => {
+                //TODO: Here I should send an Ack saying I couldn't read it I suppose
                 return Err(DtnError::Ud3tnError(Ud3tnError::InvalidMessageType(
                     format!("Expected Link message, got: {:?}", msg.msg),
                 )));

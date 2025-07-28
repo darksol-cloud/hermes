@@ -4,6 +4,8 @@ pub mod aap2 {
 
 //TODO: Actually use the functions below, to ensure correct inputs for our use of ud3tn.
 
+//TODO: THIS COULD BE BETTER IF IT WERE impl OF THE GENERATED STRUCTS!!!!
+
 pub fn create_aap_message(msg: Option<aap2::aap_message::Msg>) -> aap2::AapMessage {
     aap2::AapMessage { msg }
 }

@@ -4,6 +4,7 @@ use crate::config::{
     BgpConfigKind, BgpDaemonKind, DtnConfigKind, DtnDaemonKind, get_config_path, load_config,
     validate_config,
 };
+use hermes::dtn::interface::DtnDaemonWriter;
 use hermes::dtn::{adapters::ud3tn, interface::DtnDaemonReader};
 use hermes::errors::DaemonError;
 
@@ -41,7 +42,11 @@ async fn main() -> Result<(), DaemonError> {
 
                 let ud3tn_writer = ud3tn::init_writer(socket.clone(), secret.clone()).await?;
                 let dtn_route = ud3tn::DtnRoutingInfo
-                ud3tn::send(&mut ud3tn_writer, dtn_route).await?;
+                let mut ud3tn_writer =
+                    ud3tn::Ud3tnWriter::new(ud3tn_conf.socket, ud3tn_conf.secret).await?;
+
+                ud3tn_writer.init_writer().await?;
+                ud3tn_writer.send(dtn_route)
                 */
             }
         },

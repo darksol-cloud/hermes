@@ -1,0 +1,159 @@
+syntax = "proto3";
+
+package aap2;
+
+// The outer AAP 2.0 message type that is always sent by the Initiator (the
+// Client if configured with `is_subscriber == false`, otherwise the Server).
+message AAPMessage {
+  oneof msg {
+    // Message sent by the Server at the start of a connection to
+    // communicate basic parameters.
+    Welcome welcome = 1;
+
+    // Message sent by the Client to authenticate itself and configure the
+    // connection.
+    ConnectionConfig config = 2;
+
+    // Message for initiating or informing about CLA link status changes.
+    // This message is also issued multiple times by µD3TN at the start of a
+    // connection to a FIB-authorized subscriber to transmit the current FIB.
+    Link link = 5;
+  }
+}
+
+// Message sent by the Server at the start of a connection to
+// communicate basic parameters.
+message Welcome {
+  // The local node ID, i.e., the (primary) EID identifying the local node.
+  // This may become a repeated element in the future.
+  // This value shall be used for deriving the (requested) application EIDs.
+  string node_id = 1;
+}
+
+// The type of actions requested to be enabled for an AAP 2.0 connection.
+enum AuthType {
+  // Only allow to register free endpoints or agent IDs for which the same
+  // secret can be provided.
+  AUTH_TYPE_DEFAULT = 0;
+
+  // Allow for changing the FIB (non-sub) or receiving FIB updates (sub).
+  AUTH_TYPE_FIB_CONTROL = 1;
+
+  // Allow for dispatching bundles (sub) or sending bundles with the flag
+  // `BUNDLE_ADU_WITH_BDM_AUTH` (non-sub).
+  AUTH_TYPE_BUNDLE_DISPATCH = 2;
+
+  // Allow for receiving FIB updates and dispatching bundles.
+  AUTH_TYPE_FIB_AND_DISPATCH = 3;
+}
+
+// Message sent by the Client to authenticate itself and configure the
+// connection.
+message ConnectionConfig {
+  // If `true`, the direction of control is switched after positive
+  // confirmation, i.e., the Server becomes the Initiator of all following
+  // communication and also takes over sending the Keepalive messages.
+  bool is_subscriber = 1;
+
+  // Controls the actions allowed and data provided over the connection.
+  AuthType auth_type = 2;
+
+  // A secret to authorize the configuration. Required for already-registered
+  // endpoints and if `auth_type != 0`. When creating a new registration, this
+  // field is optional, but only if it is set, the same registration can be
+  // claimed by other connections (that need to specify the same secret).
+  // If `auth_type != 0`, the secret must be equal to the configured
+  // pre-shared key for allowing the requested access.
+  string secret = 3;
+
+  // The endpoint to be registered for the app. This is required to be a full
+  // EID as the local node may have multiple node IDs that can be used for
+  // registering applications. Optional when `auth_type != 0` and the app.
+  // only intends to control the FIB or dispatch bundles.
+  string endpoint_id = 4;
+
+  // The maximum time interval between messages. Since we are using local
+  // sockets, it must be 0. Default = 0 (disabled).
+  uint32 keepalive_seconds = 5;
+}
+
+// The intended or currently-recorded status of a Link in the FIB.
+enum LinkStatus {
+  // Request: Invalid.
+  // Reply: The link has been requested (e.g., via AAP) but the CLA has not yet
+  // confirmed a connection (first status for scheduled links).
+  LINK_STATUS_UNSPECIFIED = 0;
+
+  // The link is present and available for forwarding bundles. Can also be used
+  // to add a node ID mapping.
+  LINK_STATUS_UP = 3;
+
+  // Request: Deletion of the link and all node mappings is requested.
+  // Reply: The link has been marked as down.
+  LINK_STATUS_DOWN = 4;
+
+  // Request: Deletion of the node-to-cla-address mapping is requested.
+  // Reply: Invalid.
+  LINK_STATUS_DROP_CLA_MAPPING = 5;
+}
+
+// Additional properties that can be assigned to a Link.
+enum LinkFlags {
+  // No additional flags are assigned to the Link.
+  LINK_FLAG_NONE = 0;
+
+  // A Link that will be directly used, without dispatching through a BDM, in
+  // case the destination node ID was resolved to it and its status is ACTIVE.
+  LINK_FLAG_DIRECT = 1;
+};
+
+// Message for initiating or informing about CLA link status changes.
+message Link {
+  // The intended or detected link status.
+  LinkStatus status = 1;
+
+  // An EID representing the next-hop node ID.
+  string peer_node_id = 2;
+
+  // The identification of a CLA plus CLA-specific address to reach the
+  // next-hop bundle node.
+  string peer_cla_addr = 3;
+
+  // Additional properties assigned to this Link.
+  LinkFlags flag = 4;
+}
+
+// The response to every AAPMessage, sent by the peer that received the message.
+message AAPResponse {
+  // The result of the received call/request represented as a single value.
+  ResponseStatus response_status = 1;
+}
+
+// Definition of the status codes for an AAPResponse to be associated with.
+enum ResponseStatus {
+  // Invalid.
+  RESPONSE_STATUS_UNSPECIFIED = 0;
+
+  // Success.
+  RESPONSE_STATUS_SUCCESS = 1;
+
+  // Data received (neither success nor failure can be indicated).
+  RESPONSE_STATUS_ACK = 2;
+
+  // Failure status: all values >= 8.
+  // An unspecified failure.
+  RESPONSE_STATUS_ERROR = 8;
+
+  // A timeout occurred when performing the requested action.
+  RESPONSE_STATUS_TIMEOUT = 9;
+
+  // The received request is considered invalid and, thus, is not processed.
+  RESPONSE_STATUS_INVALID_REQUEST = 10;
+
+  // A resource required for processing the request was not found.
+  RESPONSE_STATUS_NOT_FOUND = 11;
+
+  // The Client is not authorized to perform the requested action or a provided
+  // credential value is not valid for the requested authorization.
+  RESPONSE_STATUS_UNAUTHORIZED = 12;
+}
