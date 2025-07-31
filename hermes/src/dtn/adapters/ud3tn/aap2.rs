@@ -14,6 +14,9 @@ use crate::{
     types::{Cla, DtnRoutingInfo, Eid},
 };
 
+//TODO: Currently this code uses the socket.rs functions directly, retrieving varint length and
+//stuff. Later an AAPv2 API will emerge from the socket.rs code, and this code should use that.
+
 impl Ud3tnReader {
     /// Instance a new uD3TN reader client connection configuration with the given socket path and secret
     pub async fn new(socket_path: PathBuf, secret: String) -> Result<Self, DtnError> {
