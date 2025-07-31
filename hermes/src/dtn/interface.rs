@@ -3,6 +3,7 @@ use async_trait::async_trait;
 
 #[async_trait]
 pub trait DtnInterfaceReader {
+    // TODO: This may not be a good name. Should be something like DTNRouteReader. See the paper
     /// Reads routing information from a DTN implementation
     /// Returns an error if the routing information cannot be read
     async fn read(&mut self) -> Result<DtnRoutingInfo, DtnError>;
