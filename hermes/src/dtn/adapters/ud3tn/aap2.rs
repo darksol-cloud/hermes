@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::str::FromStr;
+use tracing::{info, warn};
 
 use super::Ud3tnReader;
 use super::Ud3tnWriter;
@@ -41,11 +42,11 @@ impl Ud3tnReader {
                 initbyte,
             )));
         }
-        dbg!(initbyte);
+        info!("Read initial byte: {}", initbyte);
 
         // Read Welcome message
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
-        dbg!(msg_size);
+        info!("Read message size: {}", msg_size);
 
         let msg = socket::read_msg(&mut self.socket_stream, msg_size).await?;
 
@@ -57,7 +58,7 @@ impl Ud3tnReader {
                 )));
             }
         };
-        dbg!(welcome);
+        info!("Read Welcome message: {:?}", welcome);
 
         // Configure the client
 
@@ -80,13 +81,13 @@ impl Ud3tnReader {
             socket::SendableMessage::AapMessage(msg),
         )
         .await?;
-        println!("Sent connection config");
+        info!("Sent connection config");
 
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
-        dbg!(msg_size);
+        info!("Read message size: {}", msg_size);
 
         let ack = socket::read_response(&mut self.socket_stream, msg_size).await?;
-        dbg!(ack);
+        info!("Received Ack response of status: {}", ack.response_status);
 
         Ok(())
     }
@@ -120,11 +121,11 @@ impl Ud3tnWriter {
                 initbyte,
             )));
         }
-        dbg!(initbyte);
+        info!("Read initial byte: {}", initbyte);
 
         // Read Welcome message
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
-        dbg!(msg_size);
+        info!("Read message size: {}", msg_size);
 
         let msg = socket::read_msg(&mut self.socket_stream, msg_size).await?;
 
@@ -136,7 +137,7 @@ impl Ud3tnWriter {
                 )));
             }
         };
-        dbg!(welcome);
+        info!("Read Welcome message: {:?}", welcome);
 
         // Configure the client
 
@@ -159,13 +160,13 @@ impl Ud3tnWriter {
             socket::SendableMessage::AapMessage(msg),
         )
         .await?;
-        println!("Sent connection config");
+        info!("Sent connection config");
 
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
-        dbg!(msg_size);
+        info!("Read message size: {}", msg_size);
 
         let ack = socket::read_response(&mut self.socket_stream, msg_size).await?;
-        dbg!(ack);
+        info!("Received Ack response of status: {}", ack.response_status);
 
         Ok(())
     }
@@ -176,7 +177,7 @@ impl DtnInterfaceReader for Ud3tnReader {
     /// Read a Link message from the uD3TN AAPv2 socket
     async fn read(&mut self) -> Result<DtnRoutingInfo, DtnError> {
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
-        dbg!(msg_size);
+        info!("Read message size: {}", msg_size);
 
         let msg = socket::read_msg(&mut self.socket_stream, msg_size).await?;
 
@@ -189,7 +190,7 @@ impl DtnInterfaceReader for Ud3tnReader {
                 )));
             }
         };
-        dbg!(&link);
+        info!("Read Link message: {:?}", link);
 
         // Send back AAPResponse
 
@@ -202,7 +203,7 @@ impl DtnInterfaceReader for Ud3tnReader {
             socket::SendableMessage::AapResponse(response),
         )
         .await?;
-        println!("Sent Ack response");
+        info!("Sent Ack response");
 
         // Build DtnRoutingInfo from the Link message
 
@@ -215,7 +216,7 @@ impl DtnInterfaceReader for Ud3tnReader {
         {
             reachable = false;
         } else if link.status == aap2::LinkStatus::Unspecified.into() {
-            println!("Link status is unspecified");
+            warn!("Link status is unspecified");
             //TODO: I think we will receive another status for such link later
             return Err(DtnError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus));
         } else {
@@ -250,9 +251,9 @@ impl DtnInterfaceWriter for Ud3tnWriter {
         };
 
         if dtn_route.reachable {
-            println!("Sending link up for {} ({})", eid, cla);
+            info!("Sending link up for {} ({})", eid, cla);
         } else {
-            println!("Sending link down for {} ({})", eid, cla);
+            info!("Sending link down for {} ({})", eid, cla);
         }
 
         let link = aap2::Link {
@@ -271,13 +272,13 @@ impl DtnInterfaceWriter for Ud3tnWriter {
             socket::SendableMessage::AapMessage(msg),
         )
         .await?;
-        println!("Sent link");
+        info!("Sent link");
 
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
-        dbg!(msg_size);
+        info!("Read message size: {}", msg_size);
 
         let ack = socket::read_response(&mut self.socket_stream, msg_size).await?;
-        dbg!(ack);
+        info!("Received Ack response of status: {}", ack.response_status);
 
         //TODO: Handle negative responses here! Return Ok only if Ack is Ok.
 

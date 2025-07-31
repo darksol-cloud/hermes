@@ -2,6 +2,7 @@ use bytes::BytesMut;
 use prost::Message;
 use std::io;
 use tokio::net::UnixStream;
+use tracing::info;
 
 use crate::dtn::adapters::ud3tn::{errors::Ud3tnError, proto::aap2};
 
@@ -71,7 +72,7 @@ pub(super) async fn read_varint(stream: &mut UnixStream) -> Result<u64, Ud3tnErr
                 ));
             }
             Ok(1) => {
-                println!("read varint byte: {}", byte[0]);
+                info!("read varint byte: {}", byte[0]);
                 let b = byte[0];
                 // merge the 7 varint payload bits into the accumulating value
                 value |= ((b & 0x7F) as u64) << shift;

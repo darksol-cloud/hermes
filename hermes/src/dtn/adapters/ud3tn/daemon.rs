@@ -1,3 +1,5 @@
+use tracing::{error, info};
+
 use super::Ud3tnReader;
 use super::Ud3tnWriter;
 use super::errors::Ud3tnError;
@@ -24,17 +26,17 @@ impl DtnDaemonReader for Ud3tnReader {
             // Read a route from the socket
             match self.read().await {
                 Ok(route) => {
-                    dbg!(route);
+                    info!("Received route from uD3TN: {:?}", route);
                     //TODO: Send it to the configured BGP daemon
                 }
                 //TODO: This is an error from the lib. But, if I don't use it here, do I ever use it?
                 //I'd like it wrapped in the daemonerror.
                 Err(DtnError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus)) => {
-                    println!("Encountered link with unspecified status, ignoring");
+                    info!("Encountered link with unspecified status, ignoring");
                     continue;
                 }
                 Err(e) => {
-                    println!("Error reading route: {e}");
+                    error!("Error reading route: {e}");
                     return Err(e.into());
                 }
             }

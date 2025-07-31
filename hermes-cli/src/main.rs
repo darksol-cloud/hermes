@@ -28,12 +28,16 @@ struct Cli {
     secret: String,
 
     /// Increase debug verbosity
+    //TODO: This does nothing yet, currently tracing with env-filter is used
     #[arg(short, long, action = clap::ArgAction::Count)]
     debug: u8,
 }
 
 #[tokio::main]
 async fn main() -> Result<(), DaemonError> {
+    // Initialize logger.
+    tracing_subscriber::fmt::init();
+
     let cli = Cli::parse();
 
     let eid = Eid::from_str(&cli.eid).expect("Failed to parse EID URI");

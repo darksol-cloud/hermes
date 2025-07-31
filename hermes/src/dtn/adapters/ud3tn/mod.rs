@@ -4,7 +4,6 @@ pub mod errors;
 pub mod proto;
 pub mod socket;
 
-//TODO: dbg!() into real debug thingy with debug levels. Maybe trace.
 //TODO: Handle negative Ack AAPResponse (rn we assume it is always positive)
 
 //TODO: Remove the unecessary &mut's

@@ -10,6 +10,9 @@ use hermes::errors::DaemonError;
 
 #[tokio::main]
 async fn main() -> Result<(), DaemonError> {
+    // Initialize logger.
+    tracing_subscriber::fmt::init();
+
     let config_path = get_config_path().await?;
     let config = load_config(config_path).await?;
     let validated_config = validate_config(&config).await?;
