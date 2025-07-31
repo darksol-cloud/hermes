@@ -128,28 +128,18 @@ impl FromStr for ServiceNbr {
     }
 }
 
-/// Endpoint ID value
+//TODO: I really shouldn't derive Clone for everything
 #[derive(Clone, Debug)]
-pub enum EidValue {
-    /// E.g. dtn:none, dtn://mynode/mydemux, dtn://mynode/
-    DtnEidValue {
-        node_name: Option<NodeName>,
-        demux_name: Option<DemuxName>,
-    },
-    /// E.g. ipn:5.1
-    IpnEidValue {
-        node_nbr: NodeNbr,
-        service_nbr: ServiceNbr,
-    },
+pub struct DtnEidValue {
+    /// Node name, e.g. "mynode"
+    pub node_name: Option<NodeName>,
+    /// Demux name, e.g. "mydemux"
+    pub demux_name: Option<DemuxName>,
 }
 
-/// Retrieves an EID value from a string representation that starts with a URI scheme
-impl FromStr for EidValue {
+impl FromStr for DtnEidValue {
     type Err = DtnError;
 
-    // TODO: This code's extensibility is less than ideal. It should be refactored to allow for
-    // easy *and clean* addition of new URI schemes. TL;DR: don't hardcode the schemes validation
-    // here. Maybe in their own structs, and call them here.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         if s.starts_with("dtn://") {
             let value = &s[6..];
@@ -173,29 +163,58 @@ impl FromStr for EidValue {
                 Some(DemuxName(parts[1].to_string()))
             };
 
-            Ok(EidValue::DtnEidValue {
+            Ok(DtnEidValue {
                 node_name,
                 demux_name,
             })
-        } else if s.starts_with("dtn:") {
-            let value = &s[4..];
-            if value == "none" || value == "storage" {
-                //TODO: "storage" may be uD3TN-specific
-                return Ok(EidValue::DtnEidValue {
-                    node_name: None,
-                    demux_name: None,
-                });
-            } else if value.is_empty() {
-                return Err(DtnError::InvalidEidValue(
-                    "DTN EID value cannot be empty".to_string(),
-                ));
-            } else {
-                return Err(DtnError::InvalidEidValue(format!(
-                    "Invalid DTN EID value: {}",
-                    s
-                )));
+        } else if s == "dtn:none" || s == "dtn:storage" {
+            //TODO: "storage" may be uD3TN-specific. In which case it's not nice having it here
+            return Ok(DtnEidValue {
+                node_name: None,
+                demux_name: None,
+            });
+        } else if s.is_empty() {
+            return Err(DtnError::InvalidEidValue(
+                "EID value cannot be empty".to_string(),
+            ));
+        } else {
+            return Err(DtnError::InvalidUriScheme(format!(
+                "Unknown URI scheme in EID: {}",
+                s
+            )));
+        }
+    }
+}
+
+impl fmt::Display for DtnEidValue {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self.node_name {
+            None => write!(f, "none"),
+            Some(ref node) => {
+                write!(f, "//{}", node.0)?;
+                if let Some(ref demux) = self.demux_name {
+                    write!(f, "/{}", demux.0)
+                } else {
+                    write!(f, "/")
+                }
             }
-        } else if s.starts_with("ipn:") {
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct IpnEidValue {
+    /// Node number, e.g. 5
+    pub node_nbr: NodeNbr,
+    /// Service number, e.g. 1
+    pub service_nbr: ServiceNbr,
+}
+
+impl FromStr for IpnEidValue {
+    type Err = DtnError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.starts_with("ipn:") {
             let value = &s[4..];
             let parts: Vec<&str> = value.split('.').collect();
             if parts.len() != 2 {
@@ -212,7 +231,7 @@ impl FromStr for EidValue {
                 DtnError::InvalidEidValue(format!("Invalid service number: {}", parts[1]))
             })?;
 
-            Ok(EidValue::IpnEidValue {
+            Ok(IpnEidValue {
                 node_nbr,
                 service_nbr,
             })
@@ -225,35 +244,46 @@ impl FromStr for EidValue {
     }
 }
 
+impl fmt::Display for IpnEidValue {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}.{})", self.node_nbr.0, self.service_nbr.0)
+    }
+}
+
+/// Endpoint ID value
+#[derive(Clone, Debug)]
+pub enum EidValue {
+    /// E.g. dtn:none, dtn://mynode/mydemux, dtn://mynode/
+    DtnEidValue(DtnEidValue),
+    /// E.g. ipn:5.1
+    IpnEidValue(IpnEidValue),
+}
+
+/// Retrieves an EID value from a string representation that starts with a URI scheme
+impl FromStr for EidValue {
+    type Err = DtnError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.starts_with("dtn:") {
+            let value = DtnEidValue::from_str(s)?;
+            Ok(EidValue::DtnEidValue(value))
+        } else if s.starts_with("ipn:") {
+            let value = IpnEidValue::from_str(s)?;
+            Ok(EidValue::IpnEidValue(value))
+        } else {
+            Err(DtnError::InvalidUriScheme(format!(
+                "Unknown URI scheme in EID: {}",
+                s
+            )))
+        }
+    }
+}
+
 impl fmt::Display for EidValue {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            EidValue::DtnEidValue {
-                node_name,
-                demux_name,
-            } => {
-                // TODO: Prettify this.
-                match node_name {
-                    None => {
-                        write!(f, "none")
-                    }
-                    Some(node) => {
-                        write!(f, "//{}", node.0)?;
-                        match demux_name {
-                            None => {
-                                write!(f, "/")
-                            }
-                            Some(demux) => write!(f, "/{}", demux.0),
-                        }
-                    }
-                }
-            }
-            EidValue::IpnEidValue {
-                node_nbr,
-                service_nbr,
-            } => {
-                write!(f, "{}.{}", node_nbr.0, service_nbr.0)
-            }
+            EidValue::DtnEidValue(value) => write!(f, "{}", value),
+            EidValue::IpnEidValue(value) => write!(f, "{}", value),
         }
     }
 }
