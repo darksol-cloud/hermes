@@ -1,6 +1,7 @@
 pub mod aap2 {
     include!(concat!(env!("OUT_DIR"), "/aap2.rs"));
 }
+//TODO: Review modules visibility
 
 //TODO: Actually use the functions below, to ensure correct inputs for our use of ud3tn.
 

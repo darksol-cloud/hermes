@@ -3,6 +3,7 @@ pub mod daemon;
 pub mod errors;
 pub mod proto;
 pub mod socket;
+//TODO: Review modules visibility
 
 //TODO: Handle negative Ack AAPResponse (rn we assume it is always positive)
 
