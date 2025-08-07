@@ -1,5 +1,0 @@
--> Define clearly what an adapter developer has to implement/do/define in Hermes and where. Take the matle of such a dev: how, as a dev, would I like Hermes to be extensible? I'd like the types I'd have to extend to be in their own files not mushed in with other stuff, or better yet under my own adapter's directory.
--> Make code simple enough to explain itself
--> Write docs (doc comments + users and devs doc)
--> Write tests
--> Write stdout adapter as example? May not be the best example.
