@@ -4,7 +4,7 @@ use core::fmt;
 #[derive(Clone, Debug)]
 pub enum Ud3tnError {
     InvalidSocketInitByte(u8),
-    DtnSocketIoError(String),
+    Ud3tnSocketIoError(String),
     ConnectionError(String),
     ProtoDecodeError(String),
     ProtoEncodeError(String),
@@ -19,8 +19,8 @@ impl fmt::Display for Ud3tnError {
             Ud3tnError::InvalidSocketInitByte(byte) => {
                 write!(f, "Invalid socket initial byte: {}", byte)
             }
-            Ud3tnError::DtnSocketIoError(err) => {
-                write!(f, "DTN socket I/O error: {}", err)
+            Ud3tnError::Ud3tnSocketIoError(err) => {
+                write!(f, "uD3TN socket I/O error: {}", err)
             }
             Ud3tnError::ConnectionError(err) => {
                 write!(f, "Connection error: {}", err)
@@ -46,6 +46,6 @@ impl fmt::Display for Ud3tnError {
 
 impl From<std::io::Error> for Ud3tnError {
     fn from(err: std::io::Error) -> Self {
-        Ud3tnError::DtnSocketIoError(err.to_string())
+        Ud3tnError::Ud3tnSocketIoError(err.to_string())
     }
 }

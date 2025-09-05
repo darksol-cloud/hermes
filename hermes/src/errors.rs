@@ -1,5 +1,6 @@
 use core::fmt;
 
+use crate::bgp::adapters::bird::errors as bird;
 use crate::dtn::adapters::ud3tn::errors as ud3tn;
 
 #[derive(Clone, Debug)]
@@ -10,6 +11,7 @@ pub enum DaemonError {
     InitializationError(String),
 
     DtnError(DtnError),
+    BgpError(BgpError),
 }
 
 impl fmt::Display for DaemonError {
@@ -30,6 +32,9 @@ impl fmt::Display for DaemonError {
             DaemonError::DtnError(e) => {
                 write!(f, "DTN error: {}", e)
             }
+            DaemonError::BgpError(e) => {
+                write!(f, "BGP error: {}", e)
+            }
         }
     }
 }
@@ -37,6 +42,12 @@ impl fmt::Display for DaemonError {
 impl From<DtnError> for DaemonError {
     fn from(e: DtnError) -> Self {
         DaemonError::DtnError(e)
+    }
+}
+
+impl From<BgpError> for DaemonError {
+    fn from(e: BgpError) -> Self {
+        DaemonError::BgpError(e)
     }
 }
 
@@ -76,7 +87,7 @@ impl fmt::Display for DtnError {
                 write!(f, "Invalid CLA format: {}", format)
             }
             DtnError::Ud3tnError(e) => {
-                write!(f, "UD3TN error: {}", e)
+                write!(f, "uD3TN error: {}", e)
             }
         }
     }
@@ -85,5 +96,53 @@ impl fmt::Display for DtnError {
 impl From<ud3tn::Ud3tnError> for DtnError {
     fn from(e: ud3tn::Ud3tnError) -> Self {
         DtnError::Ud3tnError(e)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum BgpError {
+    InvalidUriScheme(String),
+    InvalidEidValue(String),
+    InvalidNodeNbr(String),
+    InvalidServiceNbr(String),
+    InvalidDemuxName(String),
+    InvalidEidFormat(String),
+    InvalidClaKind(String),
+    InvalidClaAddress(String),
+    InvalidClaFormat(String),
+
+    BirdError(bird::BirdError),
+}
+
+impl fmt::Display for BgpError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            BgpError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {}", eid),
+            BgpError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {}", scheme),
+            BgpError::InvalidEidValue(value) => write!(f, "Invalid EID value: {}", value),
+            BgpError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {}", node),
+            BgpError::InvalidServiceNbr(service) => {
+                write!(f, "Invalid service number: {}", service)
+            }
+            BgpError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {}", name),
+            BgpError::InvalidClaKind(kind) => {
+                write!(f, "Invalid CLA kind: {}", kind)
+            }
+            BgpError::InvalidClaAddress(address) => {
+                write!(f, "Invalid CLA address: {}", address)
+            }
+            BgpError::InvalidClaFormat(format) => {
+                write!(f, "Invalid CLA format: {}", format)
+            }
+            BgpError::BirdError(e) => {
+                write!(f, "BIRD error: {}", e)
+            }
+        }
+    }
+}
+
+impl From<bird::BirdError> for BgpError {
+    fn from(e: bird::BirdError) -> Self {
+        BgpError::BirdError(e)
     }
 }

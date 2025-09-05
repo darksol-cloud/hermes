@@ -4,6 +4,7 @@ use crate::config::{
     BgpConfigKind, BgpDaemonKind, DtnConfigKind, DtnDaemonKind, get_config_path, load_config,
     validate_config,
 };
+use hermes::bgp::{adapters::bird, interface::BgpDaemonReader};
 use hermes::dtn::interface::DtnDaemonWriter;
 use hermes::dtn::{adapters::ud3tn, interface::DtnDaemonReader};
 use hermes::errors::DaemonError;
@@ -25,13 +26,15 @@ async fn main() -> Result<(), DaemonError> {
             BgpConfigKind::Bird(bird_conf) => {
                 let socket = bird_conf.socket;
                 let config = bird_conf.config;
-                //bird::init(socket, config).await?;
+                let mut bird_reader = bird::BirdReader::new(socket, config).await?;
+
+                bird_reader.init_reader().await?;
             }
         },
     }
 
-    // Start the DTN routines
-    match validated_config.dtn_daemon {
+    // Start the DTN routine
+    /*    match validated_config.dtn_daemon {
         DtnDaemonKind::Ud3tn => match validated_config.dtn_config {
             DtnConfigKind::Ud3tn(ud3tn_conf) => {
                 let mut ud3tn_reader =
@@ -53,7 +56,7 @@ async fn main() -> Result<(), DaemonError> {
                 */
             }
         },
-    }
+    }*/
 
     Ok(())
 }

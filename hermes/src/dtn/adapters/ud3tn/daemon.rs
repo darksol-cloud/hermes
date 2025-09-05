@@ -27,12 +27,13 @@ impl DtnDaemonReader for Ud3tnReader {
             match self.read().await {
                 Ok(route) => {
                     info!("Received route from uD3TN: {:?}", route);
-                    //TODO: Send it to the configured BGP daemon
+                    //TODO: Call the configured BGP (adapter's) hook (also rename the relevant code to adapter hooks)
                 }
                 //TODO: This is an error from the lib. But, if I don't use it here, do I ever use it?
                 //I'd like it wrapped in the daemonerror.
                 Err(DtnError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus)) => {
-                    info!("Encountered link with unspecified status, ignoring");
+                    info!("Encountered link with unspecified status, ignoring"); // This is not
+                    // really a daemonError though... right? What is it?
                     continue;
                 }
                 Err(e) => {

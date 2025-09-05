@@ -5,7 +5,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tracing::info;
 
-use crate::dtn::adapters::ud3tn::{errors::Ud3tnError, proto::aap2};
+use super::{errors::Ud3tnError, proto::aap2};
 
 /// Macro to read exactly the specified number of bytes from the stream, or return an error
 macro_rules! read_exact_or_error {
@@ -146,7 +146,7 @@ pub(super) async fn send_msg(
 
     stream.write_all(&buf).await.map_err(|e| match e.kind() {
         io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset => {
-            Ud3tnError::DtnSocketIoError("Socket closed".to_string())
+            Ud3tnError::Ud3tnSocketIoError("Socket closed".to_string())
         }
         _ => e.into(),
     })

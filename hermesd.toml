@@ -8,5 +8,5 @@ socket = "/socket/path/ud3tn.aap2.socket"
 secret = "a secure something"
 
 [bird]
-socket = "/var/run/bird.sock"
+socket = "/tmp/bird.ctl"
 config = "/etc/bird/bird.conf"

@@ -15,20 +15,23 @@ pub struct DtnRoutingInfo {
 
 #[derive(Clone, Debug)]
 pub struct BgpUpdateInfo {
-    pub flags: u8,        // Path Attribute. Always of the form with 0b10XX_0000
-    pub code: u8, // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
+    pub flags: u8, // Path Attribute. Always of the form with 0b10XX_0000
+    pub code: u8,  // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
+    // TODO: superfluous see DtnRoutingInfo struct
     pub afi: u16, // AFI for DTN is 23042
-    pub next_hop: String, // Next hop address
+    // TODO: is useless. constant definition
+    pub next_hop: String,                 // Next hop address
     pub dtn_routing_info: DtnRoutingInfo, // CLA and EID
     pub reachable: bool, // Whether the route is reachable (MP_REACH_NLRI) or not (MP_UNREACH_NLRI)
+                         // TODO: superfluous see DtnRoutingInfo struct
 }
 
 // ///////// EID STUFF ///////// //
 
 #[derive(Clone, Debug)]
 pub struct Eid {
-    scheme: UriScheme,
-    value: EidValue,
+    pub scheme: UriScheme,
+    pub value: EidValue,
 }
 
 impl FromStr for Eid {
@@ -293,8 +296,8 @@ impl fmt::Display for EidValue {
 /// Supported CLA kinds
 #[derive(Clone, Debug)]
 pub struct Cla {
-    kind: ClaKind,
-    address: ClaAddress,
+    pub kind: ClaKind,
+    pub address: ClaAddress,
 }
 
 impl FromStr for Cla {
@@ -365,11 +368,11 @@ impl fmt::Display for ClaKind {
 
 /// CLA-specific address
 #[derive(Clone, Debug)]
-struct ClaAddress(String);
+pub struct ClaAddress(pub String);
 
 //TODO: See https://gitlab.com/d3tn/ud3tn/-/issues/253 for the parsing!!!
 
-/// Retrieves a CLA address from a string representation that starts with a CLA kind
+/// Retrieves a CLA address from a string representation
 impl FromStr for ClaAddress {
     type Err = DtnError;
 
@@ -387,5 +390,6 @@ impl fmt::Display for ClaAddress {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let parts: Vec<&str> = self.0.splitn(2, ':').collect();
         write!(f, "{}", parts[1])
+        //TODO: Fix if there is no ':' (len is 1 but index is 1)
     }
 }
