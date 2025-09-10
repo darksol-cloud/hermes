@@ -6,7 +6,7 @@ use super::BirdReader;
 use super::BirdWriter;
 use super::errors::BirdError;
 use super::socket;
-use super::socket::read_infofoobar;
+use super::socket::read_birdc;
 
 use crate::{
     bgp::interface::{BgpInterfaceReader, BgpInterfaceWriter},
@@ -70,7 +70,7 @@ impl BirdWriter {
 #[async_trait::async_trait]
 impl BgpInterfaceReader for BirdReader {
     async fn read(&mut self) -> Result<BgpUpdateInfo, BgpError> {
-        let dtnrouteinfo = read_infofoobar().await?;
+        let dtnrouteinfo = read_birdc().await?;
         Ok(BgpUpdateInfo {
             flags: 0b1000_0000,
             code: 14,

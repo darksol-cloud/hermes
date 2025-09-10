@@ -5,6 +5,9 @@ use core::fmt;
 pub enum BirdError {
     BirdSocketIoError(String),
     ConnectionError(String),
+    BirdcReadingError(String),
+    BirdcWritingError(String),
+    BirdcParsingError(String),
 }
 
 impl fmt::Display for BirdError {
@@ -15,6 +18,15 @@ impl fmt::Display for BirdError {
             }
             BirdError::ConnectionError(err) => {
                 write!(f, "Connection error: {}", err)
+            }
+            BirdError::BirdcReadingError(err) => {
+                write!(f, "birdc reading error: {}", err)
+            }
+            BirdError::BirdcWritingError(err) => {
+                write!(f, "birdc writing error: {}", err)
+            }
+            BirdError::BirdcParsingError(err) => {
+                write!(f, "birdc Parsing error: {}", err)
             }
         }
     }
