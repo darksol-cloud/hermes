@@ -23,10 +23,10 @@ pub(super) async fn read_birdc() -> Result<DtnRoutingInfo, BirdError> {
         .arg("show")
         .arg("route")
         .output()
-        .map_err(|e| BirdError::BirdcReadingError(format!("failed to run birdc: {e}")))?;
+        .map_err(|e| BirdError::BirdcError(format!("failed to run birdc: {e}")))?;
 
     let stdout = String::from_utf8(output.stdout)
-        .map_err(|e| BirdError::BirdcReadingError(format!("utf8 decode error: {e}")))?;
+        .map_err(|e| BirdError::BirdcParsingError(format!("utf8 decode error: {e}")))?;
 
     // Regex for the EID line
     let eid_re = Regex::new(r"EID scheme (\d+)\s+value ([\d\.]+)").unwrap();

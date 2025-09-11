@@ -9,6 +9,7 @@ pub enum DaemonError {
     ConfigParsingError(String),
     ConfigValidationError(String),
     InitializationError(String),
+    DaemonStopped,
 
     DtnError(DtnError),
     BgpError(BgpError),
@@ -18,22 +19,25 @@ impl fmt::Display for DaemonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DaemonError::ConfigFileNotFound(file) => {
-                write!(f, "Configuration file not found: {}", file)
+                write!(f, "Configuration file not found: {file}")
             }
             DaemonError::ConfigParsingError(msg) => {
-                write!(f, "Configuration parsing error: {}", msg)
+                write!(f, "Configuration parsing error: {msg}")
             }
             DaemonError::ConfigValidationError(msg) => {
-                write!(f, "Configuration validation error: {}", msg)
+                write!(f, "Configuration validation error: {msg}")
             }
             DaemonError::InitializationError(msg) => {
-                write!(f, "Initialization error: {}", msg)
+                write!(f, "Initialization error: {msg}")
+            }
+            DaemonError::DaemonStopped => {
+                write!(f, "The Hermes daemon has stopped.")
             }
             DaemonError::DtnError(e) => {
-                write!(f, "DTN error: {}", e)
+                write!(f, "DTN error: {e}")
             }
             DaemonError::BgpError(e) => {
-                write!(f, "BGP error: {}", e)
+                write!(f, "BGP error: {e}")
             }
         }
     }
