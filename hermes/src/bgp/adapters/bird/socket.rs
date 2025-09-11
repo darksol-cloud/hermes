@@ -1,4 +1,5 @@
 use regex::Regex;
+use std::fs;
 use std::process::Command;
 use std::str::FromStr;
 use tracing::info;
@@ -84,4 +85,108 @@ pub(super) async fn read_birdc() -> Result<DtnRoutingInfo, BirdError> {
         cla,
         reachable: true,
     })
+}
+
+const BIRD_CONF: &str = "/config/path/bird.conf";
+
+/// Add a static route into BIRD config and reload
+pub(super) async fn birdconf_write(eid: &Eid, cla: &Cla) -> Result<(), BirdError> {
+    let mut config =
+        fs::read_to_string(BIRD_CONF).map_err(|e| BirdError::BirdConfReadError(e.to_string()))?;
+
+    let route_line = format!(" route \"{}\" via {};", eid.value, cla.address);
+
+    // Check if the route already exists
+    if config.contains(&route_line) {
+        return Err(BirdError::BirdConfDupRouteError(route_line));
+    }
+
+    // Check if static protocol exists
+    if !config.contains("protocol static {\n eid { export all; };\n") {
+        // Create a static protocol block
+        config.push_str("\nprotocol static {\n eid { export all; };\n");
+        config.push_str(&route_line);
+        config.push_str("\n}\n");
+    } else {
+        // Insert route inside static block if not present
+        if !config.contains(&route_line) {
+            let mut new_config = String::new();
+            let mut entered_static = false;
+            let mut entered_eid_static = false;
+
+            for line in config.lines() {
+                if !entered_eid_static && line.trim_start().starts_with("protocol static {") {
+                    // Evaluate entered_eid_static to not write the route more than once
+                    entered_static = true;
+                } else if entered_static && line.trim_start().starts_with("eid { export all; };") {
+                    entered_eid_static = true;
+                } else if entered_static
+                    && !entered_eid_static
+                    && line.trim_start().starts_with("}")
+                {
+                    //Note: These starts_with("}") are totally imperfect.... This is all dirty
+                    entered_static = false;
+                } else if entered_static && entered_eid_static && line.trim_start().starts_with("}")
+                {
+                    // Write route just before closing brace
+                    new_config.push_str(&route_line);
+                    new_config.push('\n');
+                }
+
+                new_config.push_str(line);
+                new_config.push('\n');
+            }
+            config = new_config;
+        }
+    }
+
+    fs::write(BIRD_CONF, config).map_err(|e| BirdError::BirdConfWriteError(e.to_string()))?;
+
+    // Reload config
+    birdc_reload()
+}
+
+/// Remove a static route from BIRD config and reload
+pub(super) async fn birdconf_remove(eid: &Eid, cla: &Cla) -> Result<(), BirdError> {
+    let config =
+        fs::read_to_string(BIRD_CONF).map_err(|e| BirdError::BirdConfReadError(e.to_string()))?;
+
+    let route_line = format!("route \"{}\" via {};", eid.value, cla.address);
+
+    let mut new_config = String::new();
+    let mut removed = false; // Track if we removed a route
+
+    for line in config.lines() {
+        if line.trim().contains(&route_line) {
+            removed = true;
+            continue; // skip the route to remove
+        }
+        new_config.push_str(line);
+        new_config.push('\n');
+    }
+
+    if !removed {
+        return Err(BirdError::BirdConfMissingRouteError(route_line));
+    }
+
+    fs::write(BIRD_CONF, new_config).map_err(|e| BirdError::BirdConfWriteError(e.to_string()))?;
+
+    // Reload config
+    birdc_reload()
+}
+
+/// Call birdc for BIRD to re-read the config
+fn birdc_reload() -> Result<(), BirdError> {
+    let status = Command::new("sudo")
+        .arg("/config/path/birdc")
+        .arg("-s")
+        .arg("/tmp/bird.ctl")
+        .arg("configure")
+        .status()
+        .map_err(|e| BirdError::BirdcReconfError(e.to_string()))?;
+
+    if !status.success() {
+        return Err(BirdError::BirdcReconfError("birdc configure failed".into()));
+    }
+    Ok(())
 }

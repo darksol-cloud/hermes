@@ -96,6 +96,70 @@ impl Ud3tnReader {
     }
 }
 
+#[async_trait::async_trait]
+impl DtnInterfaceReader for Ud3tnReader {
+    /// Read a Link message from the uD3TN AAPv2 socket
+    async fn read(&mut self) -> Result<DtnRoutingInfo, DtnError> {
+        let msg_size = socket::read_varint(&mut self.socket_stream).await?;
+        info!("Read message size: {}", msg_size);
+
+        let msg = socket::read_msg(&mut self.socket_stream, msg_size).await?;
+
+        let link = match msg.msg {
+            Some(aap2::aap_message::Msg::Link(link)) => link,
+            _ => {
+                //TODO: Here I should send an Ack saying I couldn't read it I suppose
+                return Err(DtnError::Ud3tnError(Ud3tnError::InvalidMessageType(
+                    format!("Expected Link message, got: {:?}", msg.msg),
+                )));
+            }
+        };
+        info!("Read Link message: {:?}", link);
+
+        // Send back AAPResponse
+
+        let response = aap2::AapResponse {
+            response_status: aap2::ResponseStatus::Ack.into(),
+        };
+
+        socket::send_msg(
+            &mut self.socket_stream,
+            socket::SendableMessage::AapResponse(response),
+        )
+        .await?;
+        info!("Sent Ack response");
+
+        // Build DtnRoutingInfo from the Link message
+
+        let reachable: bool;
+
+        if link.status == aap2::LinkStatus::Up.into() {
+            reachable = true;
+        } else if link.status == aap2::LinkStatus::Down.into()
+            || link.status == aap2::LinkStatus::DropClaMapping.into()
+        {
+            reachable = false;
+        } else if link.status == aap2::LinkStatus::Unspecified.into() {
+            warn!("Link status is unspecified");
+            //TODO: I think we will receive another status for such link later
+            return Err(DtnError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus));
+        } else {
+            return Err(DtnError::Ud3tnError(Ud3tnError::InvalidLinkStatus(
+                link.status.to_string(),
+            )));
+        }
+
+        let eid = Eid::from_str(&link.peer_node_id.clone()).expect("Failed to parse EID");
+        let cla = Cla::from_str(&link.peer_cla_addr.clone()).expect("Failed to parse CLA");
+
+        Ok(DtnRoutingInfo {
+            eid,
+            cla,
+            reachable,
+        })
+    }
+}
+
 impl Ud3tnWriter {
     /// Instanciate a new uD3TN writer client connection configuration with the given socket path and secret
     pub async fn new(socket_path: PathBuf, secret: String) -> Result<Self, DtnError> {
@@ -172,70 +236,6 @@ impl Ud3tnWriter {
         info!("Received Ack response of status: {}", ack.response_status);
 
         Ok(())
-    }
-}
-
-#[async_trait::async_trait]
-impl DtnInterfaceReader for Ud3tnReader {
-    /// Read a Link message from the uD3TN AAPv2 socket
-    async fn read(&mut self) -> Result<DtnRoutingInfo, DtnError> {
-        let msg_size = socket::read_varint(&mut self.socket_stream).await?;
-        info!("Read message size: {}", msg_size);
-
-        let msg = socket::read_msg(&mut self.socket_stream, msg_size).await?;
-
-        let link = match msg.msg {
-            Some(aap2::aap_message::Msg::Link(link)) => link,
-            _ => {
-                //TODO: Here I should send an Ack saying I couldn't read it I suppose
-                return Err(DtnError::Ud3tnError(Ud3tnError::InvalidMessageType(
-                    format!("Expected Link message, got: {:?}", msg.msg),
-                )));
-            }
-        };
-        info!("Read Link message: {:?}", link);
-
-        // Send back AAPResponse
-
-        let response = aap2::AapResponse {
-            response_status: aap2::ResponseStatus::Ack.into(),
-        };
-
-        socket::send_msg(
-            &mut self.socket_stream,
-            socket::SendableMessage::AapResponse(response),
-        )
-        .await?;
-        info!("Sent Ack response");
-
-        // Build DtnRoutingInfo from the Link message
-
-        let reachable: bool;
-
-        if link.status == aap2::LinkStatus::Up.into() {
-            reachable = true;
-        } else if link.status == aap2::LinkStatus::Down.into()
-            || link.status == aap2::LinkStatus::DropClaMapping.into()
-        {
-            reachable = false;
-        } else if link.status == aap2::LinkStatus::Unspecified.into() {
-            warn!("Link status is unspecified");
-            //TODO: I think we will receive another status for such link later
-            return Err(DtnError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus));
-        } else {
-            return Err(DtnError::Ud3tnError(Ud3tnError::InvalidLinkStatus(
-                link.status.to_string(),
-            )));
-        }
-
-        let eid = Eid::from_str(&link.peer_node_id.clone()).expect("Failed to parse EID");
-        let cla = Cla::from_str(&link.peer_cla_addr.clone()).expect("Failed to parse CLA");
-
-        Ok(DtnRoutingInfo {
-            eid,
-            cla,
-            reachable,
-        })
     }
 }
 
