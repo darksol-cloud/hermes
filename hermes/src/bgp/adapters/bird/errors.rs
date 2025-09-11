@@ -5,9 +5,13 @@ use core::fmt;
 pub enum BirdError {
     BirdSocketIoError(String),
     ConnectionError(String),
-    BirdcReadingError(String),
-    BirdcWritingError(String),
+    BirdcError(String),
     BirdcParsingError(String),
+    BirdcReconfError(String),
+    BirdConfReadError(String),
+    BirdConfWriteError(String),
+    BirdConfDupRouteError(String),
+    BirdConfMissingRouteError(String),
 }
 
 impl fmt::Display for BirdError {
@@ -19,14 +23,26 @@ impl fmt::Display for BirdError {
             BirdError::ConnectionError(err) => {
                 write!(f, "Connection error: {}", err)
             }
-            BirdError::BirdcReadingError(err) => {
-                write!(f, "birdc reading error: {}", err)
-            }
-            BirdError::BirdcWritingError(err) => {
-                write!(f, "birdc writing error: {}", err)
+            BirdError::BirdcError(err) => {
+                write!(f, "Failed to parse birdc output: {}", err)
             }
             BirdError::BirdcParsingError(err) => {
-                write!(f, "birdc Parsing error: {}", err)
+                write!(f, "Failed to parse birdc output: {}", err)
+            }
+            BirdError::BirdcReconfError(err) => {
+                write!(f, "Failed to run birdc configure: {}", err)
+            }
+            BirdError::BirdConfReadError(err) => {
+                write!(f, "Failed to read BIRD config file: {}", err)
+            }
+            BirdError::BirdConfWriteError(err) => {
+                write!(f, "Failed to write to BIRD config file: {}", err)
+            }
+            BirdError::BirdConfDupRouteError(err) => {
+                write!(f, "Route already exists in BIRD config file: {}", err)
+            }
+            BirdError::BirdConfMissingRouteError(err) => {
+                write!(f, "Route not foudn in BIRD config file: {}", err)
             }
         }
     }
