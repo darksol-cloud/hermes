@@ -6,6 +6,9 @@ use std::str::FromStr;
 
 /// DTN Routing Information. Destination node EID, next-hop CLA (kind and cla-specific address) and
 /// route status (reachable, unreachable)
+//TODO: Remove all the copy traits, see places where it's bad to copy, and others where it's
+//necessary. (i.e, where a duplicate is truly needed. See even if those operations could be done in
+//place.)
 #[derive(Clone, Debug)]
 pub struct DtnRoutingInfo {
     pub eid: Eid,
@@ -249,7 +252,7 @@ impl FromStr for IpnEidValue {
 
 impl fmt::Display for IpnEidValue {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}.{})", self.node_nbr.0, self.service_nbr.0)
+        write!(f, "{}.{}", self.node_nbr.0, self.service_nbr.0)
     }
 }
 
