@@ -6,7 +6,6 @@ use std::str::FromStr;
 use tracing::info;
 
 use crate::types::Cla;
-use crate::types::ClaAddress;
 use crate::types::ClaKind;
 use crate::types::DtnRoutingInfo;
 use crate::types::Eid;
@@ -76,15 +75,12 @@ pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<DtnRoutingInfo, B
 
     let eid = Eid { scheme, value };
 
-    let cla_addr = ClaAddress::from_str(&format!("whatevs:{addr}"))
-        .map_err(|e| BirdError::BirdcParsingError(format!("bad CLA address: {e}")))?;
-
     let cla = Cla {
         kind: ClaKind::MTcpCl,
-        address: cla_addr,
+        address: addr,
     };
 
-    dbg!(&eid, &cla, addr);
+    dbg!(&eid, &cla, &cla.address);
 
     Ok(DtnRoutingInfo {
         eid,

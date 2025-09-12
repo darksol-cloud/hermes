@@ -1,6 +1,6 @@
 use crate::errors::DtnError;
 use core::fmt;
-use std::str::FromStr;
+use std::{fmt::format, str::FromStr};
 
 // ///////// DTN ROUTING INFORMATION STUFF ///////// //
 
@@ -295,7 +295,7 @@ impl fmt::Display for EidValue {
 #[derive(Clone, Debug)]
 pub struct Cla {
     pub kind: ClaKind,
-    pub address: ClaAddress,
+    pub address: String,
 }
 
 impl FromStr for Cla {
@@ -310,7 +310,17 @@ impl FromStr for Cla {
         }
 
         let kind = ClaKind::from_str(parts[0])?;
-        let address = ClaAddress::from_str(s)?;
+        let address = String::from_str(parts[1])
+            .map_err(|_| DtnError::InvalidClaAddress(format!("{}", parts[1])))?;
+
+        //TODO: See https://gitlab.com/d3tn/ud3tn/-/issues/253 for the parsing. And parse address
+        //according to CLA kind (rn it's any. This parser/types lib could be its own crate, with
+        //(external...?crates) types for IPv6, etc...)
+        if s.is_empty() {
+            return Err(DtnError::InvalidClaAddress(
+                "CLA address cannot be empty".to_string(),
+            ));
+        }
 
         Ok(Cla { kind, address })
     }
@@ -361,33 +371,5 @@ impl fmt::Display for ClaKind {
             ClaKind::LtpCl => write!(f, "ltp"),
             ClaKind::Sqlite => write!(f, "sqlite"),
         }
-    }
-}
-
-/// CLA-specific address
-#[derive(Clone, Debug)]
-pub struct ClaAddress(pub String);
-
-//TODO: See https://gitlab.com/d3tn/ud3tn/-/issues/253 for the parsing!!!
-
-/// Retrieves a CLA address from a string representation
-impl FromStr for ClaAddress {
-    type Err = DtnError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.is_empty() {
-            return Err(DtnError::InvalidClaAddress(
-                "CLA address cannot be empty".to_string(),
-            ));
-        }
-        Ok(ClaAddress(s.to_string()))
-    }
-}
-
-impl fmt::Display for ClaAddress {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let parts: Vec<&str> = self.0.splitn(2, ':').collect();
-        write!(f, "{}", parts[1])
-        //TODO: Fix if there is no ':' (len is 1 but index is 1)
     }
 }
