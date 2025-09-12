@@ -53,7 +53,7 @@ impl FromStr for Eid {
         })?;
 
         let value = EidValue::from_str(s)
-            .map_err(|e| DtnError::InvalidEidValue(format!("Invalid EID value: {}: {}", s, e)))?;
+            .map_err(|e| DtnError::InvalidEidValue(format!("Invalid EID value: {s}: {e}")))?;
 
         Ok(Eid { scheme, value })
     }
@@ -80,8 +80,7 @@ impl FromStr for UriScheme {
             "dtn" => Ok(UriScheme::Dtn),
             "ipn" => Ok(UriScheme::Ipn),
             _ => Err(DtnError::InvalidUriScheme(format!(
-                "Unkown URI scheme: {}",
-                s
+                "Unkown URI scheme: {s}",
             ))),
         }
     }
@@ -114,7 +113,7 @@ impl FromStr for NodeNbr {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let num = s
             .parse::<u8>()
-            .map_err(|_| DtnError::InvalidEidValue(format!("Invalid node number: {}", s)))?;
+            .map_err(|_| DtnError::InvalidEidValue(format!("Invalid node number: {s}")))?;
         Ok(NodeNbr(num))
     }
 }
@@ -129,7 +128,7 @@ impl FromStr for ServiceNbr {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let num = s
             .parse::<u8>()
-            .map_err(|_| DtnError::InvalidEidValue(format!("Invalid service number: {}", s)))?;
+            .map_err(|_| DtnError::InvalidEidValue(format!("Invalid service number: {s}")))?;
         Ok(ServiceNbr(num))
     }
 }
@@ -185,8 +184,7 @@ impl FromStr for DtnEidValue {
             ));
         } else {
             return Err(DtnError::InvalidUriScheme(format!(
-                "Unknown URI scheme in EID: {}",
-                s
+                "Unknown URI scheme in EID: {s}",
             )));
         }
     }
@@ -225,8 +223,7 @@ impl FromStr for IpnEidValue {
             let parts: Vec<&str> = value.split('.').collect();
             if parts.len() != 2 {
                 return Err(DtnError::InvalidEidValue(format!(
-                    "Invalid IPN EID value: {}",
-                    s
+                    "Invalid IPN EID value: {s}"
                 )));
             }
 
@@ -243,8 +240,7 @@ impl FromStr for IpnEidValue {
             })
         } else {
             Err(DtnError::InvalidUriScheme(format!(
-                "Unknown URI scheme in EID: {}",
-                s
+                "Unknown URI scheme in EID: {s}"
             )))
         }
     }
@@ -278,8 +274,7 @@ impl FromStr for EidValue {
             Ok(EidValue::IpnEidValue(value))
         } else {
             Err(DtnError::InvalidUriScheme(format!(
-                "Unknown URI scheme in EID: {}",
-                s
+                "Unknown URI scheme in EID: {s}"
             )))
         }
     }
@@ -288,8 +283,8 @@ impl FromStr for EidValue {
 impl fmt::Display for EidValue {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            EidValue::DtnEidValue(value) => write!(f, "{}", value),
-            EidValue::IpnEidValue(value) => write!(f, "{}", value),
+            EidValue::DtnEidValue(value) => write!(f, "{value}"),
+            EidValue::IpnEidValue(value) => write!(f, "{value}"),
         }
     }
 }
@@ -350,7 +345,7 @@ impl FromStr for ClaKind {
             "mtcp" => Ok(ClaKind::MTcpCl),
             "ltp" => Ok(ClaKind::LtpCl),
             "sqlite" => Ok(ClaKind::Sqlite),
-            _ => Err(DtnError::InvalidClaKind(format!("Unknown CLA kind: {}", s))),
+            _ => Err(DtnError::InvalidClaKind(format!("Unknown CLA kind: {s}"))),
         }
     }
 }

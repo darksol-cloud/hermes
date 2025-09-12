@@ -15,6 +15,8 @@ use crate::types::UriScheme;
 
 use super::errors::BirdError;
 
+// The adapter code that plugs to BIRD (lower level API)
+
 //TODO: All occurences of into_os_string should not appear here. It re-types into
 //an OsString (cheaply stringable)
 

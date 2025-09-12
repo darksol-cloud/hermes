@@ -18,31 +18,31 @@ impl fmt::Display for BirdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             BirdError::BirdSocketIoError(err) => {
-                write!(f, "BIRD socket I/O error: {}", err)
+                write!(f, "BIRD socket I/O error: {err}")
             }
             BirdError::ConnectionError(err) => {
-                write!(f, "Connection error: {}", err)
+                write!(f, "Connection error: {err}")
             }
             BirdError::BirdcError(err) => {
-                write!(f, "Failed to parse birdc output: {}", err)
+                write!(f, "Failed to parse birdc output: {err}")
             }
             BirdError::BirdcParsingError(err) => {
-                write!(f, "Failed to parse birdc output: {}", err)
+                write!(f, "Failed to parse birdc output: {err}")
             }
             BirdError::BirdcReconfError(err) => {
-                write!(f, "Failed to run birdc configure: {}", err)
+                write!(f, "Failed to run birdc configure: {err}")
             }
             BirdError::BirdConfReadError(err) => {
-                write!(f, "Failed to read BIRD config file: {}", err)
+                write!(f, "Failed to read BIRD config file: {err}")
             }
             BirdError::BirdConfWriteError(err) => {
-                write!(f, "Failed to write to BIRD config file: {}", err)
+                write!(f, "Failed to write to BIRD config file: {err}")
             }
             BirdError::BirdConfDupRouteError(err) => {
-                write!(f, "Route already exists in BIRD config file: {}", err)
+                write!(f, "Route already exists in BIRD config file: {err}")
             }
             BirdError::BirdConfMissingRouteError(err) => {
-                write!(f, "Route not foudn in BIRD config file: {}", err)
+                write!(f, "Route not foudn in BIRD config file: {err}")
             }
         }
     }

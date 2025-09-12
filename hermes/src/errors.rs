@@ -73,25 +73,25 @@ pub enum DtnError {
 impl fmt::Display for DtnError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DtnError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {}", eid),
-            DtnError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {}", scheme),
-            DtnError::InvalidEidValue(value) => write!(f, "Invalid EID value: {}", value),
-            DtnError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {}", node),
+            DtnError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {eid}"),
+            DtnError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {scheme}"),
+            DtnError::InvalidEidValue(value) => write!(f, "Invalid EID value: {value}"),
+            DtnError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {node}"),
             DtnError::InvalidServiceNbr(service) => {
-                write!(f, "Invalid service number: {}", service)
+                write!(f, "Invalid service number: {service}")
             }
-            DtnError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {}", name),
+            DtnError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {name}"),
             DtnError::InvalidClaKind(kind) => {
-                write!(f, "Invalid CLA kind: {}", kind)
+                write!(f, "Invalid CLA kind: {kind}")
             }
             DtnError::InvalidClaAddress(address) => {
-                write!(f, "Invalid CLA address: {}", address)
+                write!(f, "Invalid CLA address: {address}")
             }
             DtnError::InvalidClaFormat(format) => {
-                write!(f, "Invalid CLA format: {}", format)
+                write!(f, "Invalid CLA format: {format}")
             }
             DtnError::Ud3tnError(e) => {
-                write!(f, "uD3TN error: {}", e)
+                write!(f, "uD3TN error: {e}")
             }
         }
     }
@@ -121,25 +121,25 @@ pub enum BgpError {
 impl fmt::Display for BgpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            BgpError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {}", eid),
-            BgpError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {}", scheme),
-            BgpError::InvalidEidValue(value) => write!(f, "Invalid EID value: {}", value),
-            BgpError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {}", node),
+            BgpError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {eid}"),
+            BgpError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {scheme}"),
+            BgpError::InvalidEidValue(value) => write!(f, "Invalid EID value: {value}"),
+            BgpError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {node}"),
             BgpError::InvalidServiceNbr(service) => {
-                write!(f, "Invalid service number: {}", service)
+                write!(f, "Invalid service number: {service}")
             }
-            BgpError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {}", name),
+            BgpError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {name}"),
             BgpError::InvalidClaKind(kind) => {
-                write!(f, "Invalid CLA kind: {}", kind)
+                write!(f, "Invalid CLA kind: {kind}")
             }
             BgpError::InvalidClaAddress(address) => {
-                write!(f, "Invalid CLA address: {}", address)
+                write!(f, "Invalid CLA address: {address}")
             }
             BgpError::InvalidClaFormat(format) => {
-                write!(f, "Invalid CLA format: {}", format)
+                write!(f, "Invalid CLA format: {format}")
             }
             BgpError::BirdError(e) => {
-                write!(f, "BIRD error: {}", e)
+                write!(f, "BIRD error: {e}")
             }
         }
     }
