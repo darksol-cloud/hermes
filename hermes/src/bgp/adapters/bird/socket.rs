@@ -1,5 +1,6 @@
 use regex::Regex;
 use std::fs;
+use std::path::PathBuf;
 use std::process::Command;
 use std::str::FromStr;
 use tracing::info;
@@ -14,11 +15,14 @@ use crate::types::UriScheme;
 
 use super::errors::BirdError;
 
+//TODO: All occurences of into_os_string should not appear here. It re-types into
+//an OsString (cheaply stringable)
+
 /// Try to read the initial AAPv2 byte from the UNIX socket stream
 // TODO: This currently cannot handle multiple routes/via-s
-pub(super) async fn read_birdc() -> Result<DtnRoutingInfo, BirdError> {
+pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<DtnRoutingInfo, BirdError> {
     let output = Command::new("sudo")
-        .arg("/bin/path/birdc")
+        .arg(socket_path.into_os_string())
         .arg("-s")
         .arg("/tmp/bird.ctl")
         .arg("show")
@@ -87,12 +91,17 @@ pub(super) async fn read_birdc() -> Result<DtnRoutingInfo, BirdError> {
     })
 }
 
-const BIRD_CONF: &str = "/config/path/bird.conf";
-
 /// Add a static route into BIRD config and reload
-pub(super) async fn birdconf_write(eid: &Eid, cla: &Cla) -> Result<(), BirdError> {
-    let mut config =
-        fs::read_to_string(BIRD_CONF).map_err(|e| BirdError::BirdConfReadError(e.to_string()))?;
+pub(super) async fn birdconf_write(
+    eid: &Eid,
+    cla: &Cla,
+    config_path: PathBuf,
+) -> Result<(), BirdError> {
+    let mut config = fs::read_to_string(config_path.clone().into_os_string()) //TODO:
+        //stupid clone. Should remove ALL of them - and also some copy traits.
+        //TODO: Though... Maybe not Actually! all my (public only?? API?) traits should follow
+        //this: https://rust-lang.github.io/api-guidelines/interoperability.html#types-eagerly-implement-common-traits-c-common-traits
+        .map_err(|e| BirdError::BirdConfReadError(e.to_string()))?;
 
     let route_line = format!(" route \"{}\" via {};", eid.value, cla.address);
 
@@ -140,16 +149,20 @@ pub(super) async fn birdconf_write(eid: &Eid, cla: &Cla) -> Result<(), BirdError
         }
     }
 
-    fs::write(BIRD_CONF, config).map_err(|e| BirdError::BirdConfWriteError(e.to_string()))?;
+    fs::write(config_path, config).map_err(|e| BirdError::BirdConfWriteError(e.to_string()))?;
 
     // Reload config
     birdc_reload()
 }
 
 /// Remove a static route from BIRD config and reload
-pub(super) async fn birdconf_remove(eid: &Eid, cla: &Cla) -> Result<(), BirdError> {
-    let config =
-        fs::read_to_string(BIRD_CONF).map_err(|e| BirdError::BirdConfReadError(e.to_string()))?;
+pub(super) async fn birdconf_remove(
+    eid: &Eid,
+    cla: &Cla,
+    config_path: PathBuf,
+) -> Result<(), BirdError> {
+    let config = fs::read_to_string(config_path.clone().into_os_string())
+        .map_err(|e| BirdError::BirdConfReadError(e.to_string()))?;
 
     let route_line = format!("route \"{}\" via {};", eid.value, cla.address);
 
@@ -169,7 +182,7 @@ pub(super) async fn birdconf_remove(eid: &Eid, cla: &Cla) -> Result<(), BirdErro
         return Err(BirdError::BirdConfMissingRouteError(route_line));
     }
 
-    fs::write(BIRD_CONF, new_config).map_err(|e| BirdError::BirdConfWriteError(e.to_string()))?;
+    fs::write(config_path, new_config).map_err(|e| BirdError::BirdConfWriteError(e.to_string()))?;
 
     // Reload config
     birdc_reload()

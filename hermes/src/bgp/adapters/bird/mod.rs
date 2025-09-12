@@ -22,15 +22,18 @@ use errors::BirdError;
 #[derive(Debug)]
 pub struct BirdReader {
     socket_stream: tokio::net::UnixStream,
-    config: PathBuf,
+    config_path: PathBuf,
+    socket_path: PathBuf,
 }
+//TODO: should be pointers, the socket and config paths
 
 /// Configuration of a writer client connection to a uD3TN AAPv2 socket
 #[derive(Debug)]
 pub struct BirdWriter {
     socket_stream: tokio::net::UnixStream,
-    config: PathBuf,
+    config_path: PathBuf,
 }
+//TODO: should use only one struct that implements all. Less data dupe
 
 /// BGP adapter interface implementation for BIRD
 // Reader implementation
@@ -38,7 +41,7 @@ use crate::bgp::interface::{BgpDaemonReader, BgpInterfaceReader};
 
 impl BirdReader {
     /// Instance a new BIRD reader client connection configuration with the given socket path and config
-    pub async fn new(socket_path: PathBuf, config: PathBuf) -> Result<Self, BgpError> {
+    pub async fn new(socket_path: PathBuf, config_path: PathBuf) -> Result<Self, BgpError> {
         let socket_stream = tokio::net::UnixStream::connect(&socket_path)
             .await
             .map_err(|e| {
@@ -51,7 +54,8 @@ impl BirdReader {
 
         Ok(BirdReader {
             socket_stream,
-            config: config,
+            config_path,
+            socket_path,
         })
     }
 
@@ -64,7 +68,8 @@ impl BirdReader {
 #[async_trait::async_trait]
 impl BgpInterfaceReader for BirdReader {
     async fn read(&mut self) -> Result<BgpUpdateInfo, BgpError> {
-        let dtnrouteinfo = socket::read_birdc().await?;
+        let dtnrouteinfo = socket::read_birdc(self.socket_path.clone()).await?; //TODO: Bery
+        //stupid clone
         Ok(BgpUpdateInfo {
             flags: 0b1000_0000,
             code: 14,
@@ -106,7 +111,7 @@ impl BirdWriter {
     //TODO: On all the constructor functions everywhere, change config param. to be a reference
     //(&PathBuf or whatever the path equivalent is). Same for other params that should not be
     //copied, are just read, and should be only passed as reference.
-    pub async fn new(socket_path: PathBuf, config: PathBuf) -> Result<Self, BgpError> {
+    pub async fn new(socket_path: PathBuf, config_path: PathBuf) -> Result<Self, BgpError> {
         let socket_stream = tokio::net::UnixStream::connect(&socket_path)
             .await
             .map_err(|e| {
@@ -119,7 +124,7 @@ impl BirdWriter {
 
         Ok(BirdWriter {
             socket_stream,
-            config,
+            config_path,
         })
     }
 
@@ -138,6 +143,7 @@ impl BgpInterfaceWriter for BirdWriter {
             socket::birdconf_write(
                 &bgp_route.dtn_routing_info.eid,
                 &bgp_route.dtn_routing_info.cla,
+                self.config_path.clone(), //More bery shtuupid clone
             )
             .await?;
         } else {
@@ -145,6 +151,7 @@ impl BgpInterfaceWriter for BirdWriter {
             socket::birdconf_remove(
                 &bgp_route.dtn_routing_info.eid,
                 &bgp_route.dtn_routing_info.cla,
+                self.config_path.clone(), //And another one!
             )
             .await?;
         }
