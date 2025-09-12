@@ -1,9 +1,13 @@
 use std::path::PathBuf;
+use std::time::Duration;
+use tracing::{error, info, warn};
 
-pub mod aap2;
-pub mod daemon;
+use crate::{errors::BgpError, errors::DaemonError, types::BgpUpdateInfo};
+
 pub mod errors;
 pub mod socket;
+
+use errors::BirdError;
 //TODO: Review modules visibility
 
 //TODO: Handle negative Ack AAPResponse (rn we assume it is always positive)
@@ -26,4 +30,143 @@ pub struct BirdReader {
 pub struct BirdWriter {
     socket_stream: tokio::net::UnixStream,
     config: PathBuf,
+}
+
+/// BGP adapter interface implementation for BIRD
+// Reader implementation
+use crate::bgp::interface::{BgpDaemonReader, BgpInterfaceReader};
+
+impl BirdReader {
+    /// Instance a new BIRD reader client connection configuration with the given socket path and config
+    pub async fn new(socket_path: PathBuf, config: PathBuf) -> Result<Self, BgpError> {
+        let socket_stream = tokio::net::UnixStream::connect(&socket_path)
+            .await
+            .map_err(|e| {
+                BgpError::BirdError(BirdError::ConnectionError(format!(
+                    "Failed to connect reader client to BIRD socket at {}: {}",
+                    socket_path.display(),
+                    e
+                )))
+            })?;
+
+        Ok(BirdReader {
+            socket_stream,
+            config: config,
+        })
+    }
+
+    /// Initialize the reader connection to the BIRD AAPv2 socket with the given config
+    pub(crate) async fn init(&mut self) -> Result<(), BgpError> {
+        Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl BgpInterfaceReader for BirdReader {
+    async fn read(&mut self) -> Result<BgpUpdateInfo, BgpError> {
+        let dtnrouteinfo = socket::read_birdc().await?;
+        Ok(BgpUpdateInfo {
+            flags: 0b1000_0000,
+            code: 14,
+            afi: 23042,
+            next_hop: dtnrouteinfo.cla.address.to_string(),
+            dtn_routing_info: dtnrouteinfo,
+            reachable: true,
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl BgpDaemonReader for BirdReader {
+    /// Prepares the uD3TN socket reader, and starts the loop to read DTN routing information from
+    /// the AAPv2 interface
+    async fn init_reader(&mut self) -> Result<(), DaemonError> {
+        loop {
+            // Read a route from the socket
+            match self.read().await {
+                Ok(route) => {
+                    info!("Retrieved route from BIRD: {:?}", route);
+                    //TODO: Call the Configured DTN hook here
+                }
+                Err(e) => {
+                    error!("Error reading route: {e}");
+                    return Err(e.into());
+                }
+            }
+            std::thread::sleep(Duration::from_secs(5));
+        }
+    }
+}
+
+// Writer implementation
+use crate::bgp::interface::{BgpDaemonWriter, BgpInterfaceWriter};
+
+impl BirdWriter {
+    /// Instanciate a new BIRD writer client connection configuration with the given socket path and config
+    //TODO: On all the constructor functions everywhere, change config param. to be a reference
+    //(&PathBuf or whatever the path equivalent is). Same for other params that should not be
+    //copied, are just read, and should be only passed as reference.
+    pub async fn new(socket_path: PathBuf, config: PathBuf) -> Result<Self, BgpError> {
+        let socket_stream = tokio::net::UnixStream::connect(&socket_path)
+            .await
+            .map_err(|e| {
+                BgpError::BirdError(BirdError::ConnectionError(format!(
+                    "Failed to connect writer client to BIRD socket at {}: {}",
+                    socket_path.display(),
+                    e
+                )))
+            })?;
+
+        Ok(BirdWriter {
+            socket_stream,
+            config,
+        })
+    }
+
+    /// Initialize the writer connection to the BIRD AAPv2 socket with the given config
+    pub(crate) async fn init(&mut self) -> Result<(), BgpError> {
+        Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl BgpInterfaceWriter for BirdWriter {
+    /// Send a Link message to the BIRD AAPv2 socket
+    async fn write(&mut self, bgp_route: BgpUpdateInfo) -> Result<(), BgpError> {
+        if bgp_route.reachable {
+            // Send the route to BIRD
+            socket::birdconf_write(
+                &bgp_route.dtn_routing_info.eid,
+                &bgp_route.dtn_routing_info.cla,
+            )
+            .await?;
+        } else {
+            // Delete the route from BIRD
+            socket::birdconf_remove(
+                &bgp_route.dtn_routing_info.eid,
+                &bgp_route.dtn_routing_info.cla,
+            )
+            .await?;
+        }
+        Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl BgpDaemonWriter for BirdWriter {
+    /// Prepares the uD3TN socket writer
+    async fn init_writer(&mut self) -> Result<(), DaemonError> {
+        // Configure uD3TN AAPv2 writer client
+        self.init().await.map_err(|e| {
+            DaemonError::InitializationError(format!("Failed to initialize uD3TN writer: {e}"))
+        })?;
+
+        Ok(())
+    }
+
+    /// Sends DTN routing information through the writer client
+    async fn send(&mut self, dtn_route: BgpUpdateInfo) -> Result<(), DaemonError> {
+        self.write(dtn_route).await?;
+        Ok(())
+    }
 }
