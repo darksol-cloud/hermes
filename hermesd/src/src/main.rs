@@ -6,8 +6,8 @@ use crate::config::{
     BgpConfigKind, BgpDaemonKind, DtnConfigKind, DtnDaemonKind, get_config_path, load_config,
     validate_config,
 };
-use hermes::bgp::interface::BgpInterfaceWriter;
-use hermes::bgp::{adapters::bird, interface::BgpDaemonReader, interface::BgpDaemonWriter};
+use hermes::bgp::interface::BgpWriter;
+use hermes::bgp::{adapters::bird, interface::BgpReaderDaemon, interface::BgpWriterDaemon};
 use hermes::dtn::interface::DtnDaemonWriter;
 use hermes::dtn::{adapters::ud3tn, interface::DtnDaemonReader};
 use hermes::errors::DaemonError;
@@ -85,3 +85,30 @@ async fn main() -> Result<(), DaemonError> {
 
     Err(DaemonError::DaemonStopped)
 }
+
+/*
+* USE TOKIO JOIN *
+use tokio::time::{sleep, Duration};
+
+async fn poller1() {
+    loop {
+        println!("Poller 1 running");
+        sleep(Duration::from_secs(1)).await;
+    }
+}
+
+async fn poller2() {
+    loop {
+        println!("Poller 2 running");
+        sleep(Duration::from_secs(2)).await;
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    tokio::join!(
+        poller1(),
+        poller2(),
+    );
+}
+*/
