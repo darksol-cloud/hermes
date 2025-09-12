@@ -5,7 +5,7 @@ use tracing::{error, info, warn};
 use crate::{errors::BgpError, errors::DaemonError, types::BgpUpdateInfo};
 
 pub mod errors;
-pub mod socket;
+pub mod plug;
 
 use errors::BirdError;
 //TODO: Review modules visibility
@@ -68,7 +68,7 @@ impl BirdReader {
 #[async_trait::async_trait]
 impl BgpReader for BirdReader {
     async fn read(&mut self) -> Result<BgpUpdateInfo, BgpError> {
-        let dtnrouteinfo = socket::read_birdc(self.socket_path.clone()).await?; //TODO: Bery
+        let dtnrouteinfo = plug::read_birdc(self.socket_path.clone()).await?; //TODO: Bery
         //stupid clone
         Ok(BgpUpdateInfo {
             flags: 0b1000_0000,
@@ -140,7 +140,7 @@ impl BgpWriter for BirdWriter {
     async fn write(&mut self, bgp_route: BgpUpdateInfo) -> Result<(), BgpError> {
         if bgp_route.reachable {
             // Send the route to BIRD
-            socket::birdconf_write(
+            plug::birdconf_write(
                 &bgp_route.dtn_routing_info.eid,
                 &bgp_route.dtn_routing_info.cla,
                 self.config_path.clone(), //More bery shtuupid clone
@@ -148,7 +148,7 @@ impl BgpWriter for BirdWriter {
             .await?;
         } else {
             // Delete the route from BIRD
-            socket::birdconf_remove(
+            plug::birdconf_remove(
                 &bgp_route.dtn_routing_info.eid,
                 &bgp_route.dtn_routing_info.cla,
                 self.config_path.clone(), //And another one!
