@@ -37,7 +37,7 @@ pub struct BirdWriter {
 
 /// BGP adapter interface implementation for BIRD
 // Reader implementation
-use crate::bgp::interface::{BgpDaemonReader, BgpInterfaceReader};
+use crate::bgp::interface::{BgpReader, BgpReaderDaemon};
 
 impl BirdReader {
     /// Instance a new BIRD reader client connection configuration with the given socket path and config
@@ -66,7 +66,7 @@ impl BirdReader {
 }
 
 #[async_trait::async_trait]
-impl BgpInterfaceReader for BirdReader {
+impl BgpReader for BirdReader {
     async fn read(&mut self) -> Result<BgpUpdateInfo, BgpError> {
         let dtnrouteinfo = socket::read_birdc(self.socket_path.clone()).await?; //TODO: Bery
         //stupid clone
@@ -82,7 +82,7 @@ impl BgpInterfaceReader for BirdReader {
 }
 
 #[async_trait::async_trait]
-impl BgpDaemonReader for BirdReader {
+impl BgpReaderDaemon for BirdReader {
     /// Prepares the uD3TN socket reader, and starts the loop to read DTN routing information from
     /// the AAPv2 interface
     async fn init_reader(&mut self) -> Result<(), DaemonError> {
@@ -104,7 +104,7 @@ impl BgpDaemonReader for BirdReader {
 }
 
 // Writer implementation
-use crate::bgp::interface::{BgpDaemonWriter, BgpInterfaceWriter};
+use crate::bgp::interface::{BgpWriter, BgpWriterDaemon};
 
 impl BirdWriter {
     /// Instanciate a new BIRD writer client connection configuration with the given socket path and config
@@ -135,7 +135,7 @@ impl BirdWriter {
 }
 
 #[async_trait::async_trait]
-impl BgpInterfaceWriter for BirdWriter {
+impl BgpWriter for BirdWriter {
     /// Send a Link message to the BIRD AAPv2 socket
     async fn write(&mut self, bgp_route: BgpUpdateInfo) -> Result<(), BgpError> {
         if bgp_route.reachable {
@@ -160,7 +160,7 @@ impl BgpInterfaceWriter for BirdWriter {
 }
 
 #[async_trait::async_trait]
-impl BgpDaemonWriter for BirdWriter {
+impl BgpWriterDaemon for BirdWriter {
     /// Prepares the uD3TN socket writer
     async fn init_writer(&mut self) -> Result<(), DaemonError> {
         // Configure uD3TN AAPv2 writer client
