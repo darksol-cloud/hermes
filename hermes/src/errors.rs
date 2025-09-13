@@ -56,7 +56,7 @@ impl From<BgpError> for DaemonError {
 }
 
 #[derive(Clone, Debug)]
-pub enum DtnError {
+pub enum TypeError {
     InvalidUriScheme(String),
     InvalidEidValue(String),
     InvalidNodeNbr(String),
@@ -66,32 +66,47 @@ pub enum DtnError {
     InvalidClaKind(String),
     InvalidClaAddress(String),
     InvalidClaFormat(String),
+}
 
+impl fmt::Display for TypeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TypeError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {eid}"),
+            TypeError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {scheme}"),
+            TypeError::InvalidEidValue(value) => write!(f, "Invalid EID value: {value}"),
+            TypeError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {node}"),
+            TypeError::InvalidServiceNbr(service) => {
+                write!(f, "Invalid service number: {service}")
+            }
+            TypeError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {name}"),
+            TypeError::InvalidClaKind(kind) => {
+                write!(f, "Invalid CLA kind: {kind}")
+            }
+            TypeError::InvalidClaAddress(address) => {
+                write!(f, "Invalid CLA address: {address}")
+            }
+            TypeError::InvalidClaFormat(format) => {
+                write!(f, "Invalid CLA format: {format}")
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum DtnError {
     Ud3tnError(ud3tn::Ud3tnError),
+
+    TypeError(TypeError),
 }
 
 impl fmt::Display for DtnError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DtnError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {eid}"),
-            DtnError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {scheme}"),
-            DtnError::InvalidEidValue(value) => write!(f, "Invalid EID value: {value}"),
-            DtnError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {node}"),
-            DtnError::InvalidServiceNbr(service) => {
-                write!(f, "Invalid service number: {service}")
-            }
-            DtnError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {name}"),
-            DtnError::InvalidClaKind(kind) => {
-                write!(f, "Invalid CLA kind: {kind}")
-            }
-            DtnError::InvalidClaAddress(address) => {
-                write!(f, "Invalid CLA address: {address}")
-            }
-            DtnError::InvalidClaFormat(format) => {
-                write!(f, "Invalid CLA format: {format}")
-            }
             DtnError::Ud3tnError(e) => {
                 write!(f, "uD3TN error: {e}")
+            }
+            DtnError::TypeError(e) => {
+                write!(f, "{e}")
             }
         }
     }
@@ -105,41 +120,19 @@ impl From<ud3tn::Ud3tnError> for DtnError {
 
 #[derive(Clone, Debug)]
 pub enum BgpError {
-    InvalidUriScheme(String),
-    InvalidEidValue(String),
-    InvalidNodeNbr(String),
-    InvalidServiceNbr(String),
-    InvalidDemuxName(String),
-    InvalidEidFormat(String),
-    InvalidClaKind(String),
-    InvalidClaAddress(String),
-    InvalidClaFormat(String),
-
     BirdError(bird::BirdError),
+
+    TypeError(TypeError),
 }
 
 impl fmt::Display for BgpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            BgpError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {eid}"),
-            BgpError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {scheme}"),
-            BgpError::InvalidEidValue(value) => write!(f, "Invalid EID value: {value}"),
-            BgpError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {node}"),
-            BgpError::InvalidServiceNbr(service) => {
-                write!(f, "Invalid service number: {service}")
-            }
-            BgpError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {name}"),
-            BgpError::InvalidClaKind(kind) => {
-                write!(f, "Invalid CLA kind: {kind}")
-            }
-            BgpError::InvalidClaAddress(address) => {
-                write!(f, "Invalid CLA address: {address}")
-            }
-            BgpError::InvalidClaFormat(format) => {
-                write!(f, "Invalid CLA format: {format}")
-            }
             BgpError::BirdError(e) => {
                 write!(f, "BIRD error: {e}")
+            }
+            BgpError::TypeError(e) => {
+                write!(f, "{e}")
             }
         }
     }
