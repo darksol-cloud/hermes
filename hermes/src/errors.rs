@@ -11,7 +11,7 @@ pub enum DaemonError {
     InitializationError(String),
     DaemonStopped,
 
-    DtnError(DtnError),
+    BpError(BpError),
     BgpError(BgpError),
 }
 
@@ -33,7 +33,7 @@ impl fmt::Display for DaemonError {
             DaemonError::DaemonStopped => {
                 write!(f, "The Hermes daemon has stopped.")
             }
-            DaemonError::DtnError(e) => {
+            DaemonError::BpError(e) => {
                 write!(f, "DTN error: {e}")
             }
             DaemonError::BgpError(e) => {
@@ -43,9 +43,9 @@ impl fmt::Display for DaemonError {
     }
 }
 
-impl From<DtnError> for DaemonError {
-    fn from(e: DtnError) -> Self {
-        DaemonError::DtnError(e)
+impl From<BpError> for DaemonError {
+    fn from(e: BpError) -> Self {
+        DaemonError::BpError(e)
     }
 }
 
@@ -93,28 +93,28 @@ impl fmt::Display for TypeError {
 }
 
 #[derive(Clone, Debug)]
-pub enum DtnError {
+pub enum BpError {
     Ud3tnError(ud3tn::Ud3tnError),
 
     TypeError(TypeError),
 }
 
-impl fmt::Display for DtnError {
+impl fmt::Display for BpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DtnError::Ud3tnError(e) => {
+            BpError::Ud3tnError(e) => {
                 write!(f, "uD3TN error: {e}")
             }
-            DtnError::TypeError(e) => {
+            BpError::TypeError(e) => {
                 write!(f, "{e}")
             }
         }
     }
 }
 
-impl From<ud3tn::Ud3tnError> for DtnError {
+impl From<ud3tn::Ud3tnError> for BpError {
     fn from(e: ud3tn::Ud3tnError) -> Self {
-        DtnError::Ud3tnError(e)
+        BpError::Ud3tnError(e)
     }
 }
 

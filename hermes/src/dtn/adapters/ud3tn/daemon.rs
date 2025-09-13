@@ -7,8 +7,8 @@ use super::errors::Ud3tnError;
 use crate::{
     dtn::interface::{DtnDaemonReader, DtnDaemonWriter},
     dtn::interface::{DtnInterfaceReader, DtnInterfaceWriter},
+    errors::BpError,
     errors::DaemonError,
-    errors::DtnError,
     types::RouteReachInfo,
 };
 
@@ -31,7 +31,7 @@ impl DtnDaemonReader for Ud3tnReader {
                 }
                 //TODO: This is an error from the lib. But, if I don't use it here, do I ever use it?
                 //I'd like it wrapped in the daemonerror.
-                Err(DtnError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus)) => {
+                Err(BpError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus)) => {
                     info!("Encountered link with unspecified status, ignoring"); // This is not
                     // really a daemonError though... right? What is it?
                     continue;

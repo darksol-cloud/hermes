@@ -1,4 +1,4 @@
-use crate::{errors::DaemonError, errors::DtnError, types::RouteReachInfo};
+use crate::{errors::BpError, errors::DaemonError, types::RouteReachInfo};
 use async_trait::async_trait;
 
 #[async_trait]
@@ -6,14 +6,14 @@ pub trait DtnInterfaceReader {
     // TODO: This may not be a good name. Should be something like DTNRouteReader. See the paper
     /// Reads routing information from a DTN implementation
     /// Returns an error if the routing information cannot be read
-    async fn read(&mut self) -> Result<RouteReachInfo, DtnError>;
+    async fn read(&mut self) -> Result<RouteReachInfo, BpError>;
 }
 
 #[async_trait]
 pub trait DtnInterfaceWriter {
     /// Reads routing information from a DTN implementation
     /// Returns an error if the routing information cannot be read
-    async fn write(&mut self, route: RouteReachInfo) -> Result<(), DtnError>;
+    async fn write(&mut self, route: RouteReachInfo) -> Result<(), BpError>;
 }
 
 #[async_trait]

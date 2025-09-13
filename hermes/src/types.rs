@@ -1,6 +1,6 @@
 //! This file defines types for routing and reachability information to be exchanged between BP and
 //! BGP peers.
-use crate::errors::{DtnError, TypeError::*};
+use crate::errors::{BpError, TypeError::*};
 use core::fmt;
 use std::str::FromStr;
 
@@ -27,21 +27,21 @@ pub struct Eid {
 }
 
 impl FromStr for Eid {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let parts: Vec<&str> = s.splitn(2, ':').collect();
         if parts.len() != 2 {
-            return Err(DtnError::TypeError(InvalidEidFormat(
+            return Err(BpError::TypeError(InvalidEidFormat(
                 "EID must be in the format 'scheme:value'".to_string(),
             )));
         }
 
         let scheme = UriScheme::from_str(parts[0])
-            .map_err(|e| DtnError::TypeError(InvalidUriScheme(format!("{}: {}", parts[0], e))))?;
+            .map_err(|e| BpError::TypeError(InvalidUriScheme(format!("{}: {}", parts[0], e))))?;
 
         let value = EidValue::from_str(s)
-            .map_err(|e| DtnError::TypeError(InvalidEidValue(format!("{s}: {e}"))))?;
+            .map_err(|e| BpError::TypeError(InvalidEidValue(format!("{s}: {e}"))))?;
 
         Ok(Eid { scheme, value })
     }
@@ -61,13 +61,13 @@ pub enum UriScheme {
 }
 
 impl FromStr for UriScheme {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "dtn" => Ok(UriScheme::Dtn),
             "ipn" => Ok(UriScheme::Ipn),
-            _ => Err(DtnError::TypeError(InvalidUriScheme(format!(
+            _ => Err(BpError::TypeError(InvalidUriScheme(format!(
                 "Unkown scheme: {s}",
             )))),
         }
@@ -96,12 +96,12 @@ pub struct DemuxName(String);
 pub struct NodeNbr(u8);
 
 impl FromStr for NodeNbr {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let num = s
             .parse::<u8>()
-            .map_err(|_| DtnError::TypeError(InvalidNodeNbr(s.to_string())))?;
+            .map_err(|_| BpError::TypeError(InvalidNodeNbr(s.to_string())))?;
         Ok(NodeNbr(num))
     }
 }
@@ -111,12 +111,12 @@ impl FromStr for NodeNbr {
 pub struct ServiceNbr(u8);
 
 impl FromStr for ServiceNbr {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let num = s
             .parse::<u8>()
-            .map_err(|_| DtnError::TypeError(InvalidServiceNbr(s.to_string())))?;
+            .map_err(|_| BpError::TypeError(InvalidServiceNbr(s.to_string())))?;
         Ok(ServiceNbr(num))
     }
 }
@@ -131,7 +131,7 @@ pub struct DtnEidValue {
 }
 
 impl FromStr for DtnEidValue {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         //TODO: Refactor this to not match on URI (then fix existing called code). Same for IPN
@@ -140,7 +140,7 @@ impl FromStr for DtnEidValue {
             let value = &s[6..];
             let parts: Vec<&str> = value.split('/').collect();
             if parts.len() != 2 {
-                return Err(DtnError::TypeError(InvalidEidValue(s.to_string())));
+                return Err(BpError::TypeError(InvalidEidValue(s.to_string())));
             }
 
             let node_name = if parts[0].is_empty() {
@@ -167,11 +167,11 @@ impl FromStr for DtnEidValue {
                 demux_name: None,
             });
         } else if s.is_empty() {
-            return Err(DtnError::TypeError(InvalidEidValue(
+            return Err(BpError::TypeError(InvalidEidValue(
                 "EID value cannot be empty".to_string(),
             )));
         } else {
-            return Err(DtnError::TypeError(InvalidUriScheme(format!(
+            return Err(BpError::TypeError(InvalidUriScheme(format!(
                 "Unknown scheme: {s}",
             ))));
         }
@@ -203,29 +203,29 @@ pub struct IpnEidValue {
 }
 
 impl FromStr for IpnEidValue {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         if s.starts_with("ipn:") {
             let value = &s[4..];
             let parts: Vec<&str> = value.split('.').collect();
             if parts.len() != 2 {
-                return Err(DtnError::TypeError(InvalidEidValue(format!(
+                return Err(BpError::TypeError(InvalidEidValue(format!(
                     "Invalid IPN EID value: {s}"
                 ))));
             }
 
             let node_nbr = NodeNbr::from_str(parts[0])
-                .map_err(|_| DtnError::TypeError(InvalidNodeNbr(parts[0].to_string())))?;
+                .map_err(|_| BpError::TypeError(InvalidNodeNbr(parts[0].to_string())))?;
             let service_nbr = ServiceNbr::from_str(parts[1])
-                .map_err(|_| DtnError::TypeError(InvalidServiceNbr(parts[1].to_string())))?;
+                .map_err(|_| BpError::TypeError(InvalidServiceNbr(parts[1].to_string())))?;
 
             Ok(IpnEidValue {
                 node_nbr,
                 service_nbr,
             })
         } else {
-            Err(DtnError::TypeError(InvalidUriScheme(format!(
+            Err(BpError::TypeError(InvalidUriScheme(format!(
                 "Unknown scheme: {s}"
             ))))
         }
@@ -249,7 +249,7 @@ pub enum EidValue {
 
 /// Retrieves an EID value from a string representation that starts with a URI scheme
 impl FromStr for EidValue {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         if s.starts_with("dtn:") {
@@ -259,7 +259,7 @@ impl FromStr for EidValue {
             let value = IpnEidValue::from_str(s)?;
             Ok(EidValue::IpnEidValue(value))
         } else {
-            Err(DtnError::TypeError(InvalidUriScheme(format!(
+            Err(BpError::TypeError(InvalidUriScheme(format!(
                 "Unknown scheme: {s}"
             ))))
         }
@@ -285,25 +285,25 @@ pub struct Cla {
 }
 
 impl FromStr for Cla {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let parts: Vec<&str> = s.splitn(2, ':').collect();
         if parts.len() != 2 {
-            return Err(DtnError::TypeError(InvalidClaFormat(
+            return Err(BpError::TypeError(InvalidClaFormat(
                 "CLA must be in the format 'kind:address'".to_string(),
             )));
         }
 
         let kind = ClaKind::from_str(parts[0])?;
         let address = String::from_str(parts[1])
-            .map_err(|_| DtnError::TypeError(InvalidClaAddress(parts[1].to_string())))?;
+            .map_err(|_| BpError::TypeError(InvalidClaAddress(parts[1].to_string())))?;
 
         //TODO: See https://gitlab.com/d3tn/ud3tn/-/issues/253 for the parsing. And parse address
         //according to CLA kind (rn it's any. This parser/types lib could be its own crate, with
         //(external...?crates) types for IPv6, etc...)
         if s.is_empty() {
-            return Err(DtnError::TypeError(InvalidClaAddress(
+            return Err(BpError::TypeError(InvalidClaAddress(
                 "CLA address cannot be empty".to_string(),
             )));
         }
@@ -330,7 +330,7 @@ pub enum ClaKind {
 }
 
 impl FromStr for ClaKind {
-    type Err = DtnError;
+    type Err = BpError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
@@ -341,7 +341,7 @@ impl FromStr for ClaKind {
             "mtcp" => Ok(ClaKind::MTcpCl),
             "ltp" => Ok(ClaKind::LtpCl),
             "sqlite" => Ok(ClaKind::Sqlite),
-            _ => Err(DtnError::TypeError(InvalidClaKind(format!(
+            _ => Err(BpError::TypeError(InvalidClaKind(format!(
                 "Unknown CLA: {s}"
             )))),
         }
