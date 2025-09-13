@@ -1,4 +1,4 @@
-use crate::{errors::BgpError, errors::DaemonError, types::BgpUpdateInfo};
+use crate::{errors::BgpError, errors::DaemonError, types::RouteReachInfo};
 use async_trait::async_trait;
 
 /// Interface with the BGP implementation, for adapters to implement
@@ -7,7 +7,7 @@ use async_trait::async_trait;
 pub trait BgpReader {
     /// Reads routing information from a BGP implementation
     /// Returns an error if the routing information cannot be read
-    async fn read(&mut self) -> Result<BgpUpdateInfo, BgpError>;
+    async fn read(&mut self) -> Result<RouteReachInfo, BgpError>;
 }
 
 #[async_trait]
@@ -21,7 +21,7 @@ pub trait BgpReaderDaemon {
 pub trait BgpWriter {
     /// Reads routing information from a DTN implementation
     /// Returns an error if the routing information cannot be read
-    async fn write(&mut self, bgp_route: BgpUpdateInfo) -> Result<(), BgpError>;
+    async fn write(&mut self, route: RouteReachInfo) -> Result<(), BgpError>;
     //TODO: Maybe this one should read into a dtnroutinginfo and the DTN one should read into a
     //bgpudpateinfo?
 }
@@ -33,5 +33,5 @@ pub trait BgpWriterDaemon {
 
     /// Initializes the writer client connection to the BGP implementation
     /// This async writer sends BGP UPDATE/reachabilityinfo (+route/of a route) information to the BGP implementation
-    async fn send(&mut self, bgp_route: BgpUpdateInfo) -> Result<(), DaemonError>;
+    async fn send(&mut self, route: RouteReachInfo) -> Result<(), DaemonError>;
 }

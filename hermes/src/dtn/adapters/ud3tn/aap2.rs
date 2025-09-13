@@ -11,7 +11,7 @@ use super::socket;
 use crate::{
     dtn::interface::{DtnInterfaceReader, DtnInterfaceWriter},
     errors::DtnError,
-    types::{Cla, DtnRoutingInfo, Eid},
+    types::{Cla, Eid, RouteReachInfo},
 };
 
 //TODO: Currently this code uses the socket.rs functions directly, retrieving varint length and
@@ -99,7 +99,7 @@ impl Ud3tnReader {
 #[async_trait::async_trait]
 impl DtnInterfaceReader for Ud3tnReader {
     /// Read a Link message from the uD3TN AAPv2 socket
-    async fn read(&mut self) -> Result<DtnRoutingInfo, DtnError> {
+    async fn read(&mut self) -> Result<RouteReachInfo, DtnError> {
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
         info!("Read message size: {}", msg_size);
 
@@ -129,7 +129,7 @@ impl DtnInterfaceReader for Ud3tnReader {
         .await?;
         info!("Sent Ack response");
 
-        // Build DtnRoutingInfo from the Link message
+        // Build RouteReachInfo from the Link message
 
         let reachable: bool;
 
@@ -152,7 +152,7 @@ impl DtnInterfaceReader for Ud3tnReader {
         let eid = Eid::from_str(&link.peer_node_id.clone()).expect("Failed to parse EID");
         let cla = Cla::from_str(&link.peer_cla_addr.clone()).expect("Failed to parse CLA");
 
-        Ok(DtnRoutingInfo {
+        Ok(RouteReachInfo {
             eid,
             cla,
             reachable,
@@ -242,18 +242,18 @@ impl Ud3tnWriter {
 #[async_trait::async_trait]
 impl DtnInterfaceWriter for Ud3tnWriter {
     /// Send a Link message to the uD3TN AAPv2 socket
-    async fn write(&mut self, dtn_route: DtnRoutingInfo) -> Result<(), DtnError> {
-        let eid: Eid = dtn_route.eid;
-        let cla: Cla = dtn_route.cla;
+    async fn write(&mut self, rri: RouteReachInfo) -> Result<(), DtnError> {
+        let eid: Eid = rri.eid;
+        let cla: Cla = rri.cla;
 
         // Either set to Up or Down (DropClaMapping? with Next Hop address)
-        let link_status: aap2::LinkStatus = if dtn_route.reachable {
+        let link_status: aap2::LinkStatus = if rri.reachable {
             aap2::LinkStatus::Up
         } else {
             aap2::LinkStatus::Down
         };
 
-        if dtn_route.reachable {
+        if rri.reachable {
             info!("Sending link up for {} ({})", eid, cla);
         } else {
             info!("Sending link down for {} ({})", eid, cla);

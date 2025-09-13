@@ -9,7 +9,7 @@ use crate::{
     dtn::interface::{DtnInterfaceReader, DtnInterfaceWriter},
     errors::DaemonError,
     errors::DtnError,
-    types::DtnRoutingInfo,
+    types::RouteReachInfo,
 };
 
 #[async_trait::async_trait]
@@ -58,8 +58,8 @@ impl DtnDaemonWriter for Ud3tnWriter {
     }
 
     /// Sends DTN routing information through the writer client
-    async fn send(&mut self, dtn_route: DtnRoutingInfo) -> Result<(), DaemonError> {
-        self.write(dtn_route).await?;
+    async fn send(&mut self, rri: RouteReachInfo) -> Result<(), DaemonError> {
+        self.write(rri).await?;
         Ok(())
     }
 }

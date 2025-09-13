@@ -11,7 +11,7 @@ use hermes::bgp::{adapters::bird, interface::BgpReaderDaemon, interface::BgpWrit
 use hermes::dtn::interface::DtnDaemonWriter;
 use hermes::dtn::{adapters::ud3tn, interface::DtnDaemonReader};
 use hermes::errors::DaemonError;
-use hermes::types::{BgpUpdateInfo, DtnRoutingInfo, Eid};
+use hermes::types::{Eid, RouteReachInfo};
 
 #[tokio::main]
 async fn main() -> Result<(), DaemonError> {
@@ -38,21 +38,13 @@ async fn main() -> Result<(), DaemonError> {
 
                 bird_writer.init_writer().await?;
 
-                let dtnrouteinfo = DtnRoutingInfo {
+                let rri = RouteReachInfo {
                     eid: Eid::from_str("ipn:4.2")?,
                     cla: hermes::types::Cla::from_str("mtcp:123.123.123.123")?,
                     reachable: true,
                 };
 
-                let bgp_route = BgpUpdateInfo {
-                    flags: 0b1000_0000,
-                    code: 14,
-                    next_hop: dtnrouteinfo.cla.address.to_string(),
-                    dtn_routing_info: dtnrouteinfo,
-                    reachable: true,
-                };
-
-                bird_writer.write(bgp_route).await?;
+                bird_writer.write(rri).await?;
             }
         },
     }
@@ -71,12 +63,12 @@ async fn main() -> Result<(), DaemonError> {
                 use hermes::dtn::adapters::ud3tn::Ud3tn;
 
                 let ud3tn_writer = ud3tn::init_writer(socket.clone(), secret.clone()).await?;
-                let dtn_route = ud3tn::DtnRoutingInfo
+                let rri = ud3tn::RouteReachInfo
                 let mut ud3tn_writer =
                     ud3tn::Ud3tnWriter::new(ud3tn_conf.socket, ud3tn_conf.secret).await?;
 
                 ud3tn_writer.init_writer().await?;
-                ud3tn_writer.send(dtn_route)
+                ud3tn_writer.send(rri)
                 */
             }
         },

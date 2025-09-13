@@ -1,36 +1,25 @@
+//! This file defines types for routing and reachability information to be exchanged between BP and
+//! BGP peers.
 use crate::errors::DtnError;
 use core::fmt;
 use std::str::FromStr;
 
 const DTN_AFI: u16 = 23042; // BGP AFI for DTN address family
 
-// ///////// DTN ROUTING INFORMATION STUFF ///////// //
-
-/// DTN Routing Information. Destination node EID, next-hop CLA (kind and cla-specific address) and
-/// route status (reachable, unreachable)
 //TODO: Remove all the copy traits, see places where it's bad to copy, and others where it's
 //necessary. (i.e, where a duplicate is truly needed. See even if those operations could be done in
 //place.)
+
+/// Route reachability information of a route. Used to construct information for BGP or BP peers.
 #[derive(Clone, Debug)]
-pub struct DtnRoutingInfo {
-    pub eid: Eid,
-    pub cla: Cla,
+pub struct RouteReachInfo {
+    pub eid: Eid, // Destination node EID
+    pub cla: Cla, // Next-hop CLA kind and address
     pub reachable: bool, // Whether the route is reachable or not
+                  // TODO: Add EID attributes here. Could be used for holding the Destination CLA?...
 }
 
-#[derive(Clone, Debug)]
-pub struct BgpUpdateInfo {
-    pub flags: u8, // Path Attribute. Always of the form with 0b10XX_0000
-    pub code: u8,  // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
-    // TODO: superfluous see DtnRoutingInfo struct
-    pub next_hop: String,                 // Next hop address
-    pub dtn_routing_info: DtnRoutingInfo, // CLA and EID
-    pub reachable: bool, // Whether the route is reachable (MP_REACH_NLRI) or not (MP_UNREACH_NLRI)
-                         // TODO: superfluous see DtnRoutingInfo struct
-}
-
-// ///////// EID STUFF ///////// //
-
+/// DTN EID, as defined in RFC 4838
 #[derive(Clone, Debug)]
 pub struct Eid {
     pub scheme: UriScheme,
@@ -151,7 +140,8 @@ impl FromStr for DtnEidValue {
             let parts: Vec<&str> = value.split('/').collect();
             if parts.len() != 2 {
                 return Err(DtnError::InvalidEidValue(format!(
-                    "Invalid DTN EID value: {}",
+                    "Invalid EID value: {}", //TODO: Refactor these errors to have this text msg in
+                    //the error, not here.
                     s
                 )));
             }

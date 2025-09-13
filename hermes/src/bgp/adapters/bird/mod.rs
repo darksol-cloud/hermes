@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use tracing::{error, info, warn};
 
-use crate::{errors::BgpError, errors::DaemonError, types::BgpUpdateInfo};
+use crate::{errors::BgpError, errors::DaemonError, types::RouteReachInfo};
 
 pub mod errors;
 pub mod plug;
@@ -67,16 +67,10 @@ impl BirdReader {
 
 #[async_trait::async_trait]
 impl BgpReader for BirdReader {
-    async fn read(&mut self) -> Result<BgpUpdateInfo, BgpError> {
-        let dtnrouteinfo = plug::read_birdc(self.socket_path.clone()).await?; //TODO: Bery
+    async fn read(&mut self) -> Result<RouteReachInfo, BgpError> {
+        let rri = plug::read_birdc(self.socket_path.clone()).await?; //TODO: Bery
         //stupid clone
-        Ok(BgpUpdateInfo {
-            flags: 0b1000_0000,
-            code: 14,
-            next_hop: dtnrouteinfo.cla.address.to_string(),
-            dtn_routing_info: dtnrouteinfo,
-            reachable: true,
-        })
+        Ok(rri)
     }
 }
 
@@ -136,20 +130,20 @@ impl BirdWriter {
 #[async_trait::async_trait]
 impl BgpWriter for BirdWriter {
     /// Send a Link message to the BIRD AAPv2 socket
-    async fn write(&mut self, bgp_route: BgpUpdateInfo) -> Result<(), BgpError> {
-        if bgp_route.reachable {
+    async fn write(&mut self, route: RouteReachInfo) -> Result<(), BgpError> {
+        if route.reachable {
             // Send the route to BIRD
             plug::birdconf_write(
-                &bgp_route.dtn_routing_info.eid,
-                &bgp_route.dtn_routing_info.cla,
+                &route.eid,
+                &route.cla,
                 self.config_path.clone(), //More bery shtuupid clone
             )
             .await?;
         } else {
             // Delete the route from BIRD
             plug::birdconf_remove(
-                &bgp_route.dtn_routing_info.eid,
-                &bgp_route.dtn_routing_info.cla,
+                &route.eid,
+                &route.cla,
                 self.config_path.clone(), //And another one!
             )
             .await?;
@@ -171,8 +165,8 @@ impl BgpWriterDaemon for BirdWriter {
     }
 
     /// Sends DTN routing information through the writer client
-    async fn send(&mut self, dtn_route: BgpUpdateInfo) -> Result<(), DaemonError> {
-        self.write(dtn_route).await?;
+    async fn send(&mut self, rri: RouteReachInfo) -> Result<(), DaemonError> {
+        self.write(rri).await?;
         Ok(())
     }
 }

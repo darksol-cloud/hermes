@@ -7,9 +7,9 @@ use tracing::info;
 
 use crate::types::Cla;
 use crate::types::ClaKind;
-use crate::types::DtnRoutingInfo;
 use crate::types::Eid;
 use crate::types::EidValue;
+use crate::types::RouteReachInfo;
 use crate::types::UriScheme;
 
 use super::errors::BirdError;
@@ -21,7 +21,7 @@ use super::errors::BirdError;
 
 /// Try to read the initial AAPv2 byte from the UNIX socket stream
 // TODO: This currently cannot handle multiple routes/via-s
-pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<DtnRoutingInfo, BirdError> {
+pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<RouteReachInfo, BirdError> {
     let output = Command::new("sudo")
         .arg(socket_path.into_os_string())
         .arg("-s")
@@ -82,7 +82,7 @@ pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<DtnRoutingInfo, B
 
     dbg!(&eid, &cla, &cla.address);
 
-    Ok(DtnRoutingInfo {
+    Ok(RouteReachInfo {
         eid,
         cla,
         reachable: true,
