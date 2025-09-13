@@ -1,6 +1,8 @@
 use crate::errors::DtnError;
 use core::fmt;
-use std::{fmt::format, str::FromStr};
+use std::str::FromStr;
+
+const DTN_AFI: u16 = 23042; // BGP AFI for DTN address family
 
 // ///////// DTN ROUTING INFORMATION STUFF ///////// //
 
@@ -21,8 +23,6 @@ pub struct BgpUpdateInfo {
     pub flags: u8, // Path Attribute. Always of the form with 0b10XX_0000
     pub code: u8,  // Code for the attribute. Either 14 (MP_REACH_NLRI) or 15 (MP_UNREACH_NLRI)
     // TODO: superfluous see DtnRoutingInfo struct
-    pub afi: u16, // AFI for DTN is 23042
-    // TODO: is useless. constant definition
     pub next_hop: String,                 // Next hop address
     pub dtn_routing_info: DtnRoutingInfo, // CLA and EID
     pub reachable: bool, // Whether the route is reachable (MP_REACH_NLRI) or not (MP_UNREACH_NLRI)
@@ -61,7 +61,7 @@ impl FromStr for Eid {
 
 impl fmt::Display for Eid {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}:{}", self.scheme.to_string(), self.value)
+        write!(f, "{}:{}", self.scheme, self.value)
     }
 }
 
@@ -173,7 +173,8 @@ impl FromStr for DtnEidValue {
                 demux_name,
             })
         } else if s == "dtn:none" || s == "dtn:storage" {
-            //TODO: "storage" may be uD3TN-specific. In which case it's not nice having it here
+            //TODO: "storage" may be uD3TN-specific. In which case it's not nice having it here. Or
+            //it could be defined somewhere in a standard idk. Or managed in the adapter...
             return Ok(DtnEidValue {
                 node_name: None,
                 demux_name: None,

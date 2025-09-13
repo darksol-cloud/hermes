@@ -47,7 +47,6 @@ async fn main() -> Result<(), DaemonError> {
                 let bgp_route = BgpUpdateInfo {
                     flags: 0b1000_0000,
                     code: 14,
-                    afi: 23042,
                     next_hop: dtnrouteinfo.cla.address.to_string(),
                     dtn_routing_info: dtnrouteinfo,
                     reachable: true,
