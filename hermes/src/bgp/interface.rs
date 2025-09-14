@@ -22,8 +22,6 @@ pub trait BgpWriter {
     /// Reads routing information from a DTN implementation
     /// Returns an error if the routing information cannot be read
     async fn write(&mut self, route: RouteReachInfo) -> Result<(), BgpError>;
-    //TODO: Maybe this one should read into a dtnroutinginfo and the DTN one should read into a
-    //bgpudpateinfo?
 }
 
 #[async_trait]
