@@ -31,22 +31,18 @@ impl FromStr for Eid {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let parts: Vec<&str> = s.splitn(2, ':').collect();
-        if parts.len() > 2 {
-            return Err(TypeError::InvalidEid(
-                "EID must not contain more than one ':'".to_string(), //TODO: Check if this is
-                                                                      //actually defined in the RFCs...
-            ));
-        } else if parts.len() != 2 {
+        if parts.len() != 2 {
             return Err(TypeError::InvalidEid(
                 "EID must be in the format 'scheme:value'".to_string(),
             ));
         }
 
-        let scheme = UriScheme::from_str(parts[0])
-            .map_err(|e| TypeError::InvalidUriScheme(format!("{}: {e}", parts[0])))?;
+        let scheme = UriScheme::from_str(parts[0])?;
 
-        let value = EidValue::from_str(s)
-            .map_err(|e| TypeError::InvalidEidValue(format!("{}: {e}", parts[1])))?;
+        let value: EidValue = match scheme {
+            UriScheme::Ipn => EidValue::IpnEidValue(IpnEidValue::from_str(parts[1])?),
+            UriScheme::Dtn => EidValue::DtnEidValue(DtnEidValue::from_str(parts[1])?),
+        };
 
         Ok(Eid { scheme, value })
     }
@@ -61,8 +57,8 @@ impl fmt::Display for Eid {
 /// Supported BP URI schemes, as defined in XYZ TODO: review docs.
 #[derive(Clone, Debug, clap::ValueEnum)]
 pub enum UriScheme {
-    Dtn,
     Ipn,
+    Dtn,
 }
 
 impl FromStr for UriScheme {
@@ -89,27 +85,10 @@ impl fmt::Display for UriScheme {
 /// Endpoint ID value
 #[derive(Clone, Debug)]
 pub enum EidValue {
+    /// E.g. ipn:4.2
+    IpnEidValue(IpnEidValue),
     /// E.g. dtn:none, dtn://mynode/mydemux, dtn://mynode/
     DtnEidValue(DtnEidValue),
-    /// E.g. ipn:5.1
-    IpnEidValue(IpnEidValue),
-}
-
-/// Retrieves an EID value from a string representation that starts with a URI scheme
-impl FromStr for EidValue {
-    type Err = TypeError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.starts_with("dtn:") {
-            let value = DtnEidValue::from_str(s)?;
-            Ok(EidValue::DtnEidValue(value))
-        } else if s.starts_with("ipn:") {
-            let value = IpnEidValue::from_str(s)?;
-            Ok(EidValue::IpnEidValue(value))
-        } else {
-            Err(TypeError::InvalidUriScheme(format!("Unknown scheme: {s}")))
-        }
-    }
 }
 
 impl fmt::Display for EidValue {
@@ -117,85 +96,6 @@ impl fmt::Display for EidValue {
         match self {
             EidValue::DtnEidValue(value) => write!(f, "{value}"),
             EidValue::IpnEidValue(value) => write!(f, "{value}"),
-        }
-    }
-}
-
-//TODO: I really shouldn't derive Clone for everything
-#[derive(Clone, Debug)]
-pub struct DtnEidValue {
-    /// Node name, e.g. "mynode"
-    pub node_name: Option<NodeName>,
-    /// Demux name, e.g. "mydemux"
-    pub demux_name: Option<DemuxName>,
-}
-
-/// dtn scheme node-name as specified in RFC 9171, section 4.2.5.1.1.
-#[derive(Clone, Debug)]
-pub struct NodeName(String);
-
-/// dtn scheme demux as specified in RFC 9171, section 4.2.5.1.1.
-#[derive(Clone, Debug)]
-pub struct DemuxName(String);
-
-impl FromStr for DtnEidValue {
-    type Err = TypeError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        //TODO: Refactor this to not match on URI (then fix existing called code). Same for IPN
-        //one. The logic in fromstr of EID should match on URI then call fromstr of the value.
-        if s.starts_with("dtn://") {
-            let value = &s[6..];
-            let parts: Vec<&str> = value.split('/').collect();
-            if parts.len() != 2 {
-                return Err(TypeError::InvalidEidValue(s.to_string()));
-            }
-
-            let node_name = if parts[0].is_empty() {
-                None
-            } else {
-                Some(NodeName(parts[0].to_string()))
-            };
-
-            let demux_name = if parts[1].is_empty() {
-                None
-            } else {
-                Some(DemuxName(parts[1].to_string()))
-            };
-
-            Ok(DtnEidValue {
-                node_name,
-                demux_name,
-            })
-        } else if s == "dtn:none" || s == "dtn:storage" {
-            //TODO: "storage" may be uD3TN-specific. In which case it's not nice having it here. Or
-            //it could be defined somewhere in a standard idk. Or managed in the adapter...
-            return Ok(DtnEidValue {
-                node_name: None,
-                demux_name: None,
-            });
-        } else if s.is_empty() {
-            return Err(TypeError::InvalidEidValue(
-                "EID value cannot be empty".to_string(),
-            ));
-        } else {
-            return Err(TypeError::InvalidUriScheme(format!("Unknown scheme: {s}",)));
-        }
-    }
-}
-
-impl fmt::Display for DtnEidValue {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self.node_name {
-            None => write!(f, "none"),
-            Some(ref node) => {
-                write!(f, "//{}", node.0)?;
-                if let Some(ref demux) = self.demux_name {
-                    write!(f, "/{}", demux.0)
-                } else {
-                    write!(f, "/")
-                }
-            }
         }
     }
 }
@@ -242,33 +142,108 @@ impl FromStr for IpnEidValue {
     type Err = TypeError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.starts_with("ipn:") {
-            let value = &s[4..];
-            let parts: Vec<&str> = value.split('.').collect();
-            if parts.len() != 2 {
-                return Err(TypeError::InvalidEidValue(format!(
-                    "Invalid IPN EID value: {s}"
-                )));
-            }
-
-            let node_nbr = NodeNbr::from_str(parts[0])
-                .map_err(|_| TypeError::InvalidNodeNbr(parts[0].to_string()))?;
-            let service_nbr = ServiceNbr::from_str(parts[1])
-                .map_err(|_| TypeError::InvalidServiceNbr(parts[1].to_string()))?;
-
-            Ok(IpnEidValue {
-                node_nbr,
-                service_nbr,
-            })
-        } else {
-            Err(TypeError::InvalidUriScheme(format!("Unknown scheme: {s}")))
+        let value = &s[4..];
+        let parts: Vec<&str> = value.split('.').collect();
+        if parts.len() != 2 {
+            return Err(TypeError::InvalidEidValue(format!(
+                "Invalid IPN scheme EID value: {s}"
+            )));
         }
+
+        let node_nbr = NodeNbr::from_str(parts[0])
+            .map_err(|_| TypeError::InvalidNodeNbr(parts[0].to_string()))?;
+        let service_nbr = ServiceNbr::from_str(parts[1])
+            .map_err(|_| TypeError::InvalidServiceNbr(parts[1].to_string()))?;
+
+        Ok(IpnEidValue {
+            node_nbr,
+            service_nbr,
+        })
     }
 }
 
 impl fmt::Display for IpnEidValue {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}.{}", self.node_nbr.0, self.service_nbr.0)
+    }
+}
+
+//TODO: I really shouldn't derive Clone for everything
+#[derive(Clone, Debug)]
+pub struct DtnEidValue {
+    /// Node name, e.g. "mynode"
+    pub node_name: Option<NodeName>,
+    /// Demux name, e.g. "mydemux"
+    pub demux_name: Option<DemuxName>,
+}
+
+/// dtn scheme node-name as specified in RFC 9171, section 4.2.5.1.1.
+#[derive(Clone, Debug)]
+pub struct NodeName(String);
+
+/// dtn scheme demux as specified in RFC 9171, section 4.2.5.1.1.
+#[derive(Clone, Debug)]
+pub struct DemuxName(String);
+
+impl FromStr for DtnEidValue {
+    type Err = TypeError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.starts_with("//") {
+            let value = &s[2..];
+            let parts: Vec<&str> = value.split('/').collect();
+            if parts.len() != 2 {
+                return Err(TypeError::InvalidEidValue(format!(
+                    "Invalid DTN scheme EID value: {s}"
+                )));
+            }
+
+            let node_name = if parts[0].is_empty() {
+                None
+            } else {
+                Some(NodeName(parts[0].to_string()))
+            };
+
+            let demux_name = if parts[1].is_empty() {
+                None
+            } else {
+                Some(DemuxName(parts[1].to_string()))
+            };
+
+            Ok(DtnEidValue {
+                node_name,
+                demux_name,
+            })
+        } else if s == "none" || s == "storage" {
+            //TODO: "storage" may be uD3TN-specific. In which case it's not nice having it here. Or
+            //it could be defined somewhere in a standard idk. Or managed in the adapter...
+            //Or open issue to start it with //? (Breaking API change!(?))
+            //Discuss about it
+            return Ok(DtnEidValue {
+                node_name: None, //TODO: Is this right? And for storage too?
+                demux_name: None,
+            });
+        } else {
+            return Err(TypeError::InvalidEidValue(format!(
+                "Invalid DTN scheme EID value: {s}",
+            )));
+        }
+    }
+}
+
+impl fmt::Display for DtnEidValue {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self.node_name {
+            None => write!(f, "none"), //TODO: This is incorrect for uD3TN's "dtn:storage".
+            Some(ref node) => {
+                write!(f, "//{}", node.0)?;
+                if let Some(ref demux) = self.demux_name {
+                    write!(f, "/{}", demux.0)
+                } else {
+                    write!(f, "/")
+                }
+            }
+        }
     }
 }
 

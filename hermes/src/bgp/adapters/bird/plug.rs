@@ -8,9 +8,9 @@ use tracing::info;
 use crate::types::Cla;
 use crate::types::ClaKind;
 use crate::types::Eid;
-use crate::types::EidValue;
 use crate::types::RouteReachInfo;
 use crate::types::UriScheme;
+use crate::types::{DtnEidValue, EidValue, IpnEidValue};
 
 use super::errors::BirdError;
 
@@ -49,7 +49,7 @@ pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<RouteReachInfo, B
 
         scheme = match scheme_id {
             "0" => UriScheme::Dtn,
-            "1" => UriScheme::Ipn,
+            "1" => UriScheme::Ipn, //TODO: change to 0?
             _ => {
                 return Err(BirdError::BirdcParsingError(format!(
                     "unknown URI scheme {scheme_id}"
@@ -57,8 +57,16 @@ pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<RouteReachInfo, B
             }
         };
 
-        value = EidValue::from_str(&format!("ipn:{eid_str}"))
-            .map_err(|e| BirdError::BirdcParsingError(format!("bad EID value: {e}")))?;
+        value = match scheme {
+            UriScheme::Ipn => EidValue::IpnEidValue(
+                IpnEidValue::from_str(eid_str)
+                    .map_err(|e| BirdError::BirdcParsingError(format!("bad EID value: {e}")))?,
+            ),
+            UriScheme::Dtn => EidValue::DtnEidValue(
+                DtnEidValue::from_str(eid_str)
+                    .map_err(|e| BirdError::BirdcParsingError(format!("bad EID value: {e}")))?,
+            ),
+        };
     } else {
         return Err(BirdError::BirdcParsingError(
             "could not find EID line".into(),
