@@ -11,6 +11,8 @@ pub enum DaemonError {
     InitializationError(String),
     DaemonStopped,
 
+    TypeError(TypeError),
+
     BpError(BpError),
     BgpError(BgpError),
 }
@@ -39,7 +41,16 @@ impl fmt::Display for DaemonError {
             DaemonError::BgpError(e) => {
                 write!(f, "BGP error: {e}")
             }
+            DaemonError::TypeError(e) => {
+                write!(f, "{e}")
+            }
         }
+    }
+}
+
+impl From<TypeError> for DaemonError {
+    fn from(e: TypeError) -> Self {
+        DaemonError::TypeError(e)
     }
 }
 
@@ -57,21 +68,21 @@ impl From<BgpError> for DaemonError {
 
 #[derive(Clone, Debug)]
 pub enum TypeError {
+    InvalidEid(String),
     InvalidUriScheme(String),
     InvalidEidValue(String),
     InvalidNodeNbr(String),
     InvalidServiceNbr(String),
     InvalidDemuxName(String),
-    InvalidEidFormat(String),
+    InvalidCla(String),
     InvalidClaKind(String),
     InvalidClaAddress(String),
-    InvalidClaFormat(String),
 }
 
 impl fmt::Display for TypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TypeError::InvalidEidFormat(eid) => write!(f, "Invalid EID format: {eid}"),
+            TypeError::InvalidEid(eid) => write!(f, "Invalid EID: {eid}"),
             TypeError::InvalidUriScheme(scheme) => write!(f, "Invalid URI scheme: {scheme}"),
             TypeError::InvalidEidValue(value) => write!(f, "Invalid EID value: {value}"),
             TypeError::InvalidNodeNbr(node) => write!(f, "Invalid node number: {node}"),
@@ -79,14 +90,14 @@ impl fmt::Display for TypeError {
                 write!(f, "Invalid service number: {service}")
             }
             TypeError::InvalidDemuxName(name) => write!(f, "Invalid demux name: {name}"),
+            TypeError::InvalidCla(cla) => {
+                write!(f, "Invalid CLA: {cla}")
+            }
             TypeError::InvalidClaKind(kind) => {
                 write!(f, "Invalid CLA kind: {kind}")
             }
             TypeError::InvalidClaAddress(address) => {
                 write!(f, "Invalid CLA address: {address}")
-            }
-            TypeError::InvalidClaFormat(format) => {
-                write!(f, "Invalid CLA format: {format}")
             }
         }
     }
