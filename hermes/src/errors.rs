@@ -1,7 +1,7 @@
 use core::fmt;
 
 use crate::bgp::adapters::bird::errors as bird;
-use crate::dtn::adapters::ud3tn::errors as ud3tn;
+use crate::bp::adapters::ud3tn::errors as ud3tn;
 
 #[derive(Clone, Debug)]
 pub enum DaemonError {

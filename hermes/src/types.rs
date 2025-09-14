@@ -168,7 +168,6 @@ impl fmt::Display for IpnEidValue {
     }
 }
 
-//TODO: I really shouldn't derive Clone for everything
 #[derive(Clone, Debug)]
 pub struct DtnEidValue {
     /// Node name, e.g. "mynode"

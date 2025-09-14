@@ -7,6 +7,6 @@
 //#![deny(missing_docs)]
 
 pub mod bgp;
-pub mod dtn;
+pub mod bp;
 pub mod errors;
 pub mod types;

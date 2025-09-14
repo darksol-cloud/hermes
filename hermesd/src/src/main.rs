@@ -8,8 +8,8 @@ use crate::config::{
 };
 use hermes::bgp::interface::BgpWriter;
 use hermes::bgp::{adapters::bird, interface::BgpReaderDaemon, interface::BgpWriterDaemon};
-use hermes::dtn::interface::DtnDaemonWriter;
-use hermes::dtn::{adapters::ud3tn, interface::DtnDaemonReader};
+use hermes::bp::interface::DtnDaemonWriter;
+use hermes::bp::{adapters::ud3tn, interface::DtnDaemonReader};
 use hermes::errors::DaemonError;
 use hermes::types::{Eid, RouteReachInfo};
 
