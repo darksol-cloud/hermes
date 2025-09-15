@@ -164,7 +164,7 @@ impl BgpWriterDaemon for BirdWriter {
         Ok(())
     }
 
-    /// Sends DTN routing information through the writer client
+    /// Sends DTN routing information through the writer client //TODO: remove this. Dupe of write
     async fn send(&mut self, rri: RouteReachInfo) -> Result<(), DaemonError> {
         self.write(rri).await?;
         Ok(())

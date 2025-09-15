@@ -10,7 +10,7 @@ use hermes::errors::DaemonError;
 #[derive(Debug, Clone, Deserialize)]
 pub struct Config {
     bgp_daemon: BgpDaemonKind,
-    dtn_daemon: DtnDaemonKind,
+    dtn_daemon: BpDaemonKind,
     bird: Option<BirdConf>,
     ud3tn: Option<Ud3tnConf>,
     // Add yours here TODO: Document this process in docs
@@ -27,7 +27,7 @@ pub enum BgpDaemonKind {
 /// TOML config file serde interface
 /// Supported DTN implementations
 #[derive(Debug, Clone, Deserialize)]
-pub enum DtnDaemonKind {
+pub enum BpDaemonKind {
     #[serde(rename = "ud3tn")]
     Ud3tn,
 }
@@ -62,13 +62,13 @@ impl From<BirdConf> for BgpConfigKind {
 
 /// Every possible DTN config variants
 #[derive(Debug)]
-pub enum DtnConfigKind {
+pub enum BpConfigKind {
     Ud3tn(Ud3tnConf),
 }
 
-impl From<Ud3tnConf> for DtnConfigKind {
+impl From<Ud3tnConf> for BpConfigKind {
     fn from(ud3tn_conf: Ud3tnConf) -> Self {
-        DtnConfigKind::Ud3tn(ud3tn_conf)
+        BpConfigKind::Ud3tn(ud3tn_conf)
     }
 }
 
@@ -76,9 +76,9 @@ impl From<Ud3tnConf> for DtnConfigKind {
 #[derive(Debug)]
 pub struct ValidatedConfig {
     pub bgp_daemon: BgpDaemonKind,
-    pub dtn_daemon: DtnDaemonKind,
+    pub dtn_daemon: BpDaemonKind,
     pub bgp_config: BgpConfigKind,
-    pub dtn_config: DtnConfigKind,
+    pub dtn_config: BpConfigKind,
 }
 
 /// Retrieves the configuration file path from the environment
@@ -121,7 +121,7 @@ pub(crate) async fn validate_config(config: &Config) -> Result<ValidatedConfig, 
             socket: PathBuf::new(),
             config: PathBuf::new(),
         }),
-        dtn_config: DtnConfigKind::Ud3tn(Ud3tnConf {
+        dtn_config: BpConfigKind::Ud3tn(Ud3tnConf {
             socket: PathBuf::new(),
             secret: String::new(),
         }),
@@ -135,7 +135,7 @@ pub(crate) async fn validate_config(config: &Config) -> Result<ValidatedConfig, 
     };
 
     match config.dtn_daemon {
-        DtnDaemonKind::Ud3tn => {
+        BpDaemonKind::Ud3tn => {
             validated_config.dtn_config = ensure_present("ud3tn", &config.ud3tn).await?.into()
         }
     };
@@ -147,7 +147,7 @@ pub(crate) async fn validate_config(config: &Config) -> Result<ValidatedConfig, 
 /// Returns the configuration if present, or an error if not
 async fn ensure_present<T>(kind: &str, config: &Option<T>) -> Result<T, DaemonError>
 where
-    T: Clone, //TODO: Make sure this is a DtnConfig or BgpConfig
+    T: Clone, //TODO: Make sure this is a BpConfig or BgpConfig
 {
     if config.is_none() {
         Err(DaemonError::ConfigValidationError(format!(

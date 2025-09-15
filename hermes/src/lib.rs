@@ -10,3 +10,13 @@ pub mod bgp;
 pub mod bp;
 pub mod errors;
 pub mod types;
+
+//TODO: Review modules visibility
+
+//TODO: Remove the unecessary &mut's in the code
+
+//TODO: Find and manage the .clone() and other cloning in the code
+
+//TODO: make sure both BP and BGP are initialized before starting their daemons
+
+//TODO: Add dots at end of docs comments?

@@ -3,13 +3,13 @@ pub mod config;
 use std::str::FromStr;
 
 use crate::config::{
-    BgpConfigKind, BgpDaemonKind, DtnConfigKind, DtnDaemonKind, get_config_path, load_config,
+    BgpConfigKind, BgpDaemonKind, BpConfigKind, BpDaemonKind, get_config_path, load_config,
     validate_config,
 };
 use hermes::bgp::interface::BgpWriter;
 use hermes::bgp::{adapters::bird, interface::BgpReaderDaemon, interface::BgpWriterDaemon};
-use hermes::bp::interface::DtnWriterDaemon;
-use hermes::bp::{adapters::ud3tn, interface::DtnReaderDaemon};
+use hermes::bp::interface::BpWriterDaemon;
+use hermes::bp::{adapters::ud3tn, interface::BpReaderDaemon};
 use hermes::errors::DaemonError;
 use hermes::types::{Eid, RouteReachInfo};
 
@@ -51,13 +51,13 @@ async fn main() -> Result<(), DaemonError> {
 
     // Start the DTN routine
     /*    match validated_config.dtn_daemon {
-        DtnDaemonKind::Ud3tn => match validated_config.dtn_config {
-            DtnConfigKind::Ud3tn(ud3tn_conf) => {
+        BpDaemonKind::Ud3tn => match validated_config.dtn_config {
+            BpConfigKind::Ud3tn(ud3tn_conf) => {
                 let mut ud3tn_reader =
                     ud3tn::Ud3tnReader::new(ud3tn_conf.socket, ud3tn_conf.secret).await?;
 
-                ud3tn_reader.init_reader().await?;
-
+                ud3tn_reader.init_reader().await?; //TODO: here map the error to a ud3tn reader
+                                                   //daemon/thread failed: ... (e). Same 4 writer
                 // Example usage of the writer. Will be called by event-driven BGP reader.
                 /*
                 use hermes::dtn::adapters::ud3tn::Ud3tn;
