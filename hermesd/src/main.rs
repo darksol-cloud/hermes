@@ -18,32 +18,40 @@ async fn bgp_read_thread<T>(mut bgp_client: T) -> Result<(), DaemonError>
 where
     T: BgpReaderDaemon,
 {
-    bgp_client.start_reader();
-    Err(DaemonError::BgpDaemonStopped)
+    bgp_client
+        .start_reader()
+        .await
+        .map_err(|e| DaemonError::BgpDaemonStopped(e.to_string()))
 }
 
 async fn bgp_write_thread<T>(mut bgp_client: T) -> Result<(), DaemonError>
 where
     T: BgpWriterDaemon,
 {
-    bgp_client.start_writer();
-    Err(DaemonError::BgpDaemonStopped)
+    bgp_client
+        .start_writer()
+        .await
+        .map_err(|e| DaemonError::BgpDaemonStopped(e.to_string()))
 }
 
 async fn bp_read_thread<T>(mut bp_client: T) -> Result<(), DaemonError>
 where
     T: BpReaderDaemon,
 {
-    bp_client.start_reader();
-    Err(DaemonError::BpDaemonStopped)
+    bp_client
+        .start_reader()
+        .await
+        .map_err(|e| DaemonError::BpDaemonStopped(e.to_string()))
 }
 
 async fn bp_write_thread<T>(mut bp_client: T) -> Result<(), DaemonError>
 where
     T: BpWriterDaemon,
 {
-    bp_client.start_writer();
-    Err(DaemonError::BpDaemonStopped)
+    bp_client
+        .start_writer()
+        .await
+        .map_err(|e| DaemonError::BpDaemonStopped(e.to_string()))
 }
 
 #[tokio::main]
@@ -57,9 +65,9 @@ async fn main() -> Result<(), DaemonError> {
     let validated_config = validate_config(&config).await?;
 
     // Create the BGP and BP client configuration structs
-    let mut bgp_client = match validated_config.bgp_config {
+    let mut bgp_client = match &validated_config.bgp_config {
         BgpConfigKind::Bird(bird_conf) => {
-            bird::BirdClient::new(bird_conf.socket, bird_conf.config).await?
+            bird::BirdClient::new(&bird_conf.socket, &bird_conf.config).await?
         }
     };
 
@@ -90,9 +98,9 @@ async fn main() -> Result<(), DaemonError> {
 
     // Start the BGP and BP threads in separate threads
     let (res_bgp_read, res_bgp_write, res_bp_read, res_bp_write) = tokio::join!(
-        bgp_read_thread(bgp_client),
+        bgp_read_thread(bgp_client.clone()), //TODO: Sad cloning.
         bgp_write_thread(bgp_client),
-        bp_read_thread(bp_client),
+        bp_read_thread(bp_client.clone()),
         bp_write_thread(bp_client)
     );
     //TODO: Make Hermes stop every thread if any thread returns with an error. There's already
@@ -107,5 +115,7 @@ async fn main() -> Result<(), DaemonError> {
     //TODO:
     // Once this is coded, code the way of linking each adapter's reader to the other's writer.
 
-    Err(DaemonError::HermesStopped)
+    Err(DaemonError::HermesStopped(
+        "All threads have stopped".to_string(),
+    ))?
 }

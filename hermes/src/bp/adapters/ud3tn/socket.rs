@@ -1,8 +1,10 @@
 use bytes::BytesMut;
 use prost::Message;
 use std::io;
+use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
+use tokio::sync::Mutex;
 use tracing::info;
 
 use super::{errors::Ud3tnError, proto::aap2};
@@ -10,10 +12,15 @@ use super::{errors::Ud3tnError, proto::aap2};
 /// Macro to read exactly the specified number of bytes from the stream, or return an error
 macro_rules! read_exact_or_error {
     ($stream:expr, $buf:expr, $err_msg:expr) => {{
-        $stream.read_exact($buf).await.map_err(|e| match e.kind() {
-            io::ErrorKind::UnexpectedEof => Ud3tnError::ProtoDecodeError($err_msg.to_string()),
-            _ => e.into(),
-        })
+        $stream
+            .lock()
+            .await
+            .read_exact($buf)
+            .await
+            .map_err(|e| match e.kind() {
+                io::ErrorKind::UnexpectedEof => Ud3tnError::ProtoDecodeError($err_msg.to_string()),
+                _ => e.into(),
+            })
     }};
 }
 
@@ -21,7 +28,9 @@ macro_rules! read_exact_or_error {
 pub const INIT_BYTE: u8 = 0x2F;
 
 /// Try to read the initial AAPv2 byte from the UNIX socket stream
-pub(super) async fn read_initial_byte(stream: &mut UnixStream) -> Result<u8, Ud3tnError> {
+pub(super) async fn read_initial_byte(
+    stream: &mut Arc<Mutex<UnixStream>>,
+) -> Result<u8, Ud3tnError> {
     let mut buf = [0; 1];
     read_exact_or_error!(stream, &mut buf, "Failed to read initial byte")?;
     Ok(buf[0])
@@ -32,7 +41,7 @@ pub(super) async fn read_initial_byte(stream: &mut UnixStream) -> Result<u8, Ud3
 ///
 /// Loops until the whole varint is decoded. See protobuf's documentation for details.
 /// NOTE: I couldn't find a public API in Prost for decoding varints directly, so I made this
-pub(super) async fn read_varint(stream: &mut UnixStream) -> Result<u64, Ud3tnError> {
+pub(super) async fn read_varint(stream: &mut Arc<Mutex<UnixStream>>) -> Result<u64, Ud3tnError> {
     let mut value: u64 = 0; // The final (accumulated) value of the varint
     let mut shift = 0; // how many bits we’ve already filled
 
@@ -63,7 +72,7 @@ pub(super) async fn read_varint(stream: &mut UnixStream) -> Result<u64, Ud3tnErr
 
 /// Used to read either an AAPv2 AAPMessage or AAPResponse from the UNIX socket stream
 async fn read_protobuf<T: Message + Default>(
-    stream: &mut UnixStream,
+    stream: &mut Arc<Mutex<UnixStream>>,
     msg_len: u64,
     validate: Option<fn(&T) -> Result<(), Ud3tnError>>,
     error_msg: &str,
@@ -84,7 +93,7 @@ async fn read_protobuf<T: Message + Default>(
 /// Try to read an AAPv2 AAPMessage from the UNIX socket stream, given its length
 /// Used to read Welcome and Link messages
 pub(super) async fn read_msg(
-    stream: &mut UnixStream,
+    stream: &mut Arc<Mutex<UnixStream>>,
     msg_len: u64,
 ) -> Result<aap2::AapMessage, Ud3tnError> {
     read_protobuf(
@@ -105,7 +114,7 @@ pub(super) async fn read_msg(
 /// Try to read an AAPv2 AAPResponse from the UNIX socket stream, given its length
 /// Used to read the AAP response
 pub(super) async fn read_response(
-    stream: &mut UnixStream,
+    stream: &mut Arc<Mutex<UnixStream>>,
     msg_len: u64,
 ) -> Result<aap2::AapResponse, Ud3tnError> {
     read_protobuf(stream, msg_len, None, "Failed to decode AAP response").await
@@ -137,17 +146,22 @@ impl SendableMessage {
 /// A bytes buffer is created, the message is encoded into it in protobuf format (length-prefixed),
 /// then the buffer is written to the stream.
 pub(super) async fn send_msg(
-    stream: &mut UnixStream,
+    stream: &mut Arc<Mutex<UnixStream>>,
     msg: SendableMessage,
 ) -> Result<(), Ud3tnError> {
     let mut buf = BytesMut::new();
 
     msg.encode_to_buf(&mut buf)?;
 
-    stream.write_all(&buf).await.map_err(|e| match e.kind() {
-        io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset => {
-            Ud3tnError::Ud3tnSocketIoError("Socket closed".to_string())
-        }
-        _ => e.into(),
-    })
+    stream
+        .lock()
+        .await
+        .write_all(&buf)
+        .await
+        .map_err(|e| match e.kind() {
+            io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset => {
+                Ud3tnError::Ud3tnSocketIoError("Socket closed".to_string())
+            }
+            _ => e.into(),
+        })
 }

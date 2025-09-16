@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 use std::str::FromStr;
+use std::sync::Arc;
+use tokio::sync::Mutex;
 use tracing::{debug, error, info, warn};
 
 use crate::{
@@ -30,9 +32,9 @@ use proto::{aap2, aap2::aap_message::Msg};
 /// socket.
 #[derive(Debug, Clone)]
 pub struct Ud3tnClient {
-    reader_socket_stream: tokio::net::UnixStream,
+    reader_socket_stream: Arc<Mutex<tokio::net::UnixStream>>,
     reader_secret: String,
-    writer_socket_stream: tokio::net::UnixStream,
+    writer_socket_stream: Arc<Mutex<tokio::net::UnixStream>>,
     /// TODO: add doc comments on these structs' fields
     writer_secret: String,
 }
@@ -65,9 +67,9 @@ impl Ud3tnClient {
             })?;
 
         Ok(Ud3tnClient {
-            reader_socket_stream,
+            reader_socket_stream: Arc::new(Mutex::new(reader_socket_stream)),
             reader_secret,
-            writer_socket_stream,
+            writer_socket_stream: Arc::new(Mutex::new(writer_socket_stream)),
             writer_secret,
         })
     }
@@ -147,6 +149,7 @@ impl BpReaderDaemon for Ud3tnClient {
     /// a loop that reads route reachability information from the local AAPv2 UNIX socket defined
     /// in the pre-initialized Ud3tnClient struct, then calls the corresponding BGP writer hook to
     /// send the route reachability information to the BP implementation.
+
     async fn start_reader(&mut self) -> Result<(), DaemonError> {
         loop {
             // Read a route and reach. info. from the socket
@@ -261,7 +264,7 @@ impl BpWriterDaemon for Ud3tnClient {
 // Helper function
 /// Initializes a reader or writer connection to the uD3TN AAPv2 socket with the given secret.
 pub(crate) async fn init_either(
-    socket_stream: &mut tokio::net::UnixStream,
+    socket_stream: &mut Arc<Mutex<tokio::net::UnixStream>>,
     secret: String,
     is_subscriber: bool,
 ) -> Result<(), BpError> {
