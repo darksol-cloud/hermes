@@ -22,4 +22,4 @@ pub mod types;
 //TODO: Add dots at end of docs comments?
 
 //TODO: Replace all "route and reach. info." with "route reach info" or "RouteReachInfo". Also DTN
-//route information or reach info or whatervs
+//route information or reach info or whatervs. "routing information" too.

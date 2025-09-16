@@ -1,3 +1,5 @@
+//! BP adapter interface implementation for uD3TN.
+
 use std::path::PathBuf;
 use std::str::FromStr;
 use tracing::{debug, error, info, warn};
@@ -24,20 +26,21 @@ use proto::{aap2, aap2::aap_message::Msg};
 //TODO: Currently this code uses the socket.rs functions directly, retrieving varint length and
 //stuff. Later an AAPv2 API will emerge from the socket.rs code, and this code should use that.
 
-/// Configuration of a reader client connection to a uD3TN AAPv2 socket
+/// Configuration of a reader client connection to a local uD3TN AAPv2 UNIX socket.
 #[derive(Debug)]
 pub struct Ud3tnReader {
     socket_stream: tokio::net::UnixStream,
     secret: String,
 }
 
-/// Configuration of a writer client connection to a uD3TN AAPv2 socket
+/// Configuration of a writer client connection to a local uD3TN AAPv2 UNIX socket.
 #[derive(Debug)]
 pub struct Ud3tnWriter {
     socket_stream: tokio::net::UnixStream,
     secret: String,
 }
 
+// Reader implementation
 use crate::bp::interface::{BpReader, BpReaderDaemon};
 
 impl Ud3tnReader {
@@ -106,7 +109,7 @@ impl BpReader for Ud3tnReader {
             reachable = false;
         } else if link.status == aap2::LinkStatus::Unspecified.into() {
             warn!("Link status is unspecified");
-            //TODO: I think we will receive another status for such link later
+            //TODO: I think we will receive another status for such link later. Ask
             return Err(BpError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus));
         } else {
             return Err(BpError::Ud3tnError(Ud3tnError::InvalidLinkStatus(
@@ -158,6 +161,7 @@ impl BpReaderDaemon for Ud3tnReader {
     }
 }
 
+// Writer implementation
 use crate::bp::interface::{BpWriter, BpWriterDaemon};
 
 impl Ud3tnWriter {
@@ -210,7 +214,7 @@ impl BpWriter for Ud3tnWriter {
             link_status,
             eid.to_string(),
             cla.to_string(),
-            aap2::LinkFlags::LinkFlagDirect,
+            aap2::LinkFlags::LinkFlagDirect, //TODO: Is this correct...? In all cases?
         );
         let msg = proto::create_aap_message(Msg::Link(link));
 
@@ -250,6 +254,7 @@ impl BpWriterDaemon for Ud3tnWriter {
     }
 }
 
+// Helper function
 /// Initializes a reader or writer connection to the uD3TN AAPv2 socket with the given secret.
 pub(crate) async fn init_either(
     socket_stream: &mut tokio::net::UnixStream,

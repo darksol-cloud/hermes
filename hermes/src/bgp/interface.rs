@@ -1,35 +1,42 @@
 use crate::{errors::BgpError, errors::DaemonError, types::RouteReachInfo};
 use async_trait::async_trait;
 
-/// Interface with the BGP implementation, for adapters to implement
+/// Interface with the BGP implementation, for adapters to implement.
 
 #[async_trait]
 pub trait BgpReader {
-    /// Reads routing information from a BGP implementation
-    /// Returns an error if the routing information cannot be read
+    /// Reads routing information from a BGP implementation.
+    ///
+    /// Returns an error if the routing information cannot be read.
     async fn read(&mut self) -> Result<RouteReachInfo, BgpError>;
 }
 
 #[async_trait]
 pub trait BgpReaderDaemon {
-    /// Initializes the reader client connection to the BGP implementation
-    /// The async reader is a loop that reads BGP routing information from the BGP implementation
-    async fn init_reader(&mut self) -> Result<(), DaemonError>;
+    /// The async reader daemon is usually a hook or loop that reads route reachability information
+    /// from the BGP implementation using a pre-initialized reader client connection to the BGP
+    /// implementation.
+    async fn start_reader(&mut self) -> Result<(), DaemonError>;
+
+    /// Initializes the reader client connection to the BGP implementation.
+    async fn init(&mut self) -> Result<(), BgpError>;
 }
 
 #[async_trait]
 pub trait BgpWriter {
-    /// Reads routing information from a DTN implementation
-    /// Returns an error if the routing information cannot be read
+    /// Sends routing information to a BGP implementation.
+    ///
+    /// Returns an error if the routing information cannot be sent.
     async fn write(&mut self, route: RouteReachInfo) -> Result<(), BgpError>;
 }
 
 #[async_trait]
 pub trait BgpWriterDaemon {
-    /// Initializes the writer client connection to the BGP implementation, to be used to send DTN routing information
-    async fn init_writer(&mut self) -> Result<(), DaemonError>;
+    /// The async writer daemon is usually a hook or loop that sends route reachability information
+    /// to the BGP implementation using a pre-initialized writer client connection to the BGP
+    /// implementation.
+    async fn start_writer(&mut self) -> Result<(), DaemonError>;
 
-    /// Initializes the writer client connection to the BGP implementation
-    /// This async writer sends BGP UPDATE/reachabilityinfo (+route/of a route) information to the BGP implementation
-    async fn send(&mut self, route: RouteReachInfo) -> Result<(), DaemonError>;
+    /// Initializes the writer client connection to the BGP implementation.
+    async fn init(&mut self) -> Result<(), BgpError>;
 }

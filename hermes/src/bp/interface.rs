@@ -1,6 +1,8 @@
 use crate::{errors::BpError, errors::DaemonError, types::RouteReachInfo};
 use async_trait::async_trait;
 
+/// Interface with the BGP implementation, for adapters to implement.
+
 #[async_trait]
 pub trait BpReader {
     /// Reads routing information from a BP implementation.

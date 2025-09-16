@@ -69,7 +69,7 @@ pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<RouteReachInfo, B
         };
     } else {
         return Err(BirdError::BirdcParsingError(
-            "could not find EID line".into(),
+            "could not find EID line to parse".into(),
         ));
     }
 
@@ -77,7 +77,7 @@ pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<RouteReachInfo, B
         addr = caps.get(1).unwrap().as_str().to_string();
     } else {
         return Err(BirdError::BirdcParsingError(
-            "could not find via line".into(),
+            "could not find Next Hop line to parse".into(),
         ));
     }
 

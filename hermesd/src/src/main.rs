@@ -43,7 +43,7 @@ async fn main() -> Result<(), DaemonError> {
 
                 let mut bird_writer = bird::BirdWriter::new(socket, config).await?;
 
-                bird_writer.init_writer().await?;
+                bird_writer.start_writer().await?;
 
                 let rri = RouteReachInfo {
                     eid: Eid::from_str("ipn:4.2")?,
@@ -71,18 +71,18 @@ async fn main() -> Result<(), DaemonError> {
                 })?; //TODO: Move this out (in main.rs) and init's def in daemon(?) (so that main can check
                 //that both bgp and bp are init before launching)
 
-                ud3tn_reader.init_reader().await?; //TODO: here map the error to a ud3tn reader
+                ud3tn_reader.start_reader().await?; //TODO: here map the error to a ud3tn reader
                                                    //daemon/thread failed: ... (e). Same 4 writer
                 // Example usage of the writer. Will be called by event-driven BGP reader.
                 /*
                 use hermes::dtn::adapters::ud3tn::Ud3tn;
 
-                let ud3tn_writer = ud3tn::init_writer(socket.clone(), secret.clone()).await?;
+                let ud3tn_writer = ud3tn::start_writer(socket.clone(), secret.clone()).await?;
                 let rri = ud3tn::RouteReachInfo
                 let mut ud3tn_writer =
                     ud3tn::Ud3tnWriter::new(ud3tn_conf.socket, ud3tn_conf.secret).await?;
 
-                ud3tn_writer.init_writer().await?;
+                ud3tn_writer.start_writer().await?;
                 ud3tn_writer.send(rri)
                 */
             }
