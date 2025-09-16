@@ -32,7 +32,14 @@ async fn main() -> Result<(), DaemonError> {
                 let config = bird_conf.config;
                 let mut bird_reader = bird::BirdReader::new(socket.clone(), config.clone()).await?;
 
-                //bird_reader.init_reader().await?;
+                //bird_reader.start_reader().await?;
+
+                // Configure bgp reader client
+                //bird_reader.init().await.map_err(|e| {
+                //    DaemonError::InitializationError(format!(
+                //        "Failed to initialize BIRD reader: {e}"
+                //    ))
+                //})?;
 
                 let mut bird_writer = bird::BirdWriter::new(socket, config).await?;
 
@@ -55,6 +62,14 @@ async fn main() -> Result<(), DaemonError> {
             BpConfigKind::Ud3tn(ud3tn_conf) => {
                 let mut ud3tn_reader =
                     ud3tn::Ud3tnReader::new(ud3tn_conf.socket, ud3tn_conf.secret).await?;
+
+                // Configure uD3TN AAPv2 reader client
+                ud3tn_reader.init().await.map_err(|e| {
+                    DaemonError::InitializationError(format!(
+                        "Failed to initialize uD3TN reader: {e}"
+                    ))
+                })?; //TODO: Move this out (in main.rs) and init's def in daemon(?) (so that main can check
+                //that both bgp and bp are init before launching)
 
                 ud3tn_reader.init_reader().await?; //TODO: here map the error to a ud3tn reader
                                                    //daemon/thread failed: ... (e). Same 4 writer

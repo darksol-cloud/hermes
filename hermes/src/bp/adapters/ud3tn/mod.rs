@@ -40,9 +40,8 @@ pub struct Ud3tnWriter {
 
 use crate::bp::interface::{BpReader, BpReaderDaemon};
 
-/// Ud3tnReader struct creation and connection initialization
 impl Ud3tnReader {
-    /// Instanciate a new uD3TN reader client connection configuration with the given socket path and secret
+    /// Instanciates a new uD3TN reader client connection configuration with the given socket path and secret.
     pub async fn new(socket_path: PathBuf, secret: String) -> Result<Self, BpError> {
         let socket_stream = tokio::net::UnixStream::connect(&socket_path)
             .await
@@ -59,19 +58,16 @@ impl Ud3tnReader {
             secret,
         })
     }
-
-    /// Initialize the reader connection to the uD3TN AAPv2 socket with the given secret
-    pub(crate) async fn init(&mut self) -> Result<(), BpError> {
-        init_either(&mut self.socket_stream, self.secret.clone(), true).await
-    }
 }
 
-/// Reads routing information from uD3TN
-/// Returns an error if the routing information cannot be read
 #[async_trait::async_trait]
 impl BpReader for Ud3tnReader {
-    /// Read a Link message from the uD3TN AAPv2 socket and return the corresponding route and
-    /// associated reachability information
+    /// Reads routing information from uD3TN in the form of a Link message from the local AAPv2
+    /// local UNIX socket using a pre-initialized Ud3tnReader client struct.
+    ///
+    /// Returns the corresponding route and associated reachability information.
+    ///
+    /// Returns an error if the routing information cannot be read.
     async fn read(&mut self) -> Result<RouteReachInfo, BpError> {
         let msg_size = socket::read_varint(&mut self.socket_stream).await?;
         info!("Read message size: {}", msg_size);
@@ -129,18 +125,12 @@ impl BpReader for Ud3tnReader {
     }
 }
 
-/// Initializes the reader client connection to uD3TN. This reader daemon implementation starts a
-/// loop that reads DTN routing information from uD3TN
 #[async_trait::async_trait]
 impl BpReaderDaemon for Ud3tnReader {
-    /// Initializes the socket writer client connection to uD3TN's local AAPv2 UNIX socket and
-    /// starts the loop to read DTN routing information from the AAPv2 interface
-    async fn init_reader(&mut self) -> Result<(), DaemonError> {
-        // Configure uD3TN AAPv2 reader client
-        self.init().await.map_err(|e| {
-            DaemonError::InitializationError(format!("Failed to initialize uD3TN reader: {e}"))
-        })?;
-
+    /// Initializes the reader client connection to uD3TN. This reader daemon implementation starts
+    /// a loop that reads route reachability information from the local AAPv2 UNIX socket defined
+    /// in the pre-initialized Ud3tnReader struct.
+    async fn start_reader(&mut self) -> Result<(), DaemonError> {
         loop {
             // Read a route and reach. info. from the socket
             match self.read().await {
@@ -161,13 +151,17 @@ impl BpReaderDaemon for Ud3tnReader {
             }
         }
     }
+
+    /// Initializes the reader connection to the uD3TN AAPv2 socket with the given secret.
+    async fn init(&mut self) -> Result<(), BpError> {
+        init_either(&mut self.socket_stream, self.secret.clone(), true).await
+    }
 }
 
 use crate::bp::interface::{BpWriter, BpWriterDaemon};
 
-/// Ud3tnWriter struct creation and connection initialization
 impl Ud3tnWriter {
-    /// Instanciate a new uD3TN writer client connection configuration with the given socket path and secret
+    /// Instanciates a new uD3TN writer client connection configuration with the given socket path and secret.
     pub async fn new(socket_path: PathBuf, secret: String) -> Result<Self, BpError> {
         let socket_stream = tokio::net::UnixStream::connect(&socket_path)
             .await
@@ -184,26 +178,22 @@ impl Ud3tnWriter {
             secret,
         })
     }
-
-    /// Initialize the writer connection to the uD3TN AAPv2 socket with the given secret
-    pub(crate) async fn init(&mut self) -> Result<(), BpError> {
-        init_either(&mut self.socket_stream, self.secret.clone(), false).await
-    }
 }
 
-/// Reads routing information from uD3TN
-/// Returns an error if the routing information cannot be read
 #[async_trait::async_trait]
 impl BpWriter for Ud3tnWriter {
-    /// Send a Link message to the uD3TN AAPv2 socket
-    /// Sends DTN routing information through the writer client //TODO: remove this. Dupe of write
+    /// Sends routing information to uD3TN in the form of a Link message through the local AAPv2
+    /// UNIX socket using a pre-initialized Ud3tnWriter client struct, and a route reachability
+    /// information struct.
+    ///
+    /// Returns an error if the routing information cannot be sent.
     async fn write(&mut self, rri: RouteReachInfo) -> Result<(), BpError> {
         info!("Sending uD3TN AAPv2 Link message...");
         let eid: Eid = rri.eid;
         let cla: Cla = rri.cla;
 
-        // Constructing Link message
-        // Either set to Up or Down (DropClaMapping? with Next Hop address)
+        // Construct the Link message
+        // Either set to Up or Down (DropClaMapping? with Next Hop address) TODO:
         let link_status: aap2::LinkStatus = if rri.reachable {
             aap2::LinkStatus::Up
         } else {
@@ -224,7 +214,7 @@ impl BpWriter for Ud3tnWriter {
         );
         let msg = proto::create_aap_message(Msg::Link(link));
 
-        // Sending Link message through the AAPv2 socket
+        // Send Link message through the AAPv2 socket
         socket::send_msg(
             &mut self.socket_stream,
             socket::SendableMessage::AapMessage(msg),
@@ -245,22 +235,22 @@ impl BpWriter for Ud3tnWriter {
     }
 }
 
-/// Initializes the writer client connection to uD3TN. There is no dedicated async task initialized
-/// here like there is for the uD3TN reader daemon, so it just initializes the connection
 #[async_trait::async_trait]
 impl BpWriterDaemon for Ud3tnWriter {
-    /// Initializes the socket writer client connection to uD3TN's local AAPv2 UNIX socket
-    async fn init_writer(&mut self) -> Result<(), DaemonError> {
-        // Configure uD3TN AAPv2 writer client
-        self.init().await.map_err(|e| {
-            DaemonError::InitializationError(format!("Failed to initialize uD3TN writer: {e}"))
-        })?;
-
+    /// There is no dedicated long-lived async task initialized here like there is for the uD3TN
+    /// reader daemon, so there is no procedure to start. Writing route reachability information to
+    /// uD3TN is simply done by calling the .write() method on Ud3tnWriter.
+    async fn start_writer(&mut self) -> Result<(), DaemonError> {
         Ok(())
+    }
+
+    /// Initializes the writer connection to the uD3TN AAPv2 socket with the given secret.
+    async fn init(&mut self) -> Result<(), BpError> {
+        init_either(&mut self.socket_stream, self.secret.clone(), false).await
     }
 }
 
-/// Initializes a reader or writer connection to the uD3TN AAPv2 socket with the given secret
+/// Initializes a reader or writer connection to the uD3TN AAPv2 socket with the given secret.
 pub(crate) async fn init_either(
     socket_stream: &mut tokio::net::UnixStream,
     secret: String,

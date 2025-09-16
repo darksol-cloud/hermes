@@ -20,3 +20,6 @@ pub mod types;
 //TODO: make sure both BP and BGP are initialized before starting their daemons
 
 //TODO: Add dots at end of docs comments?
+
+//TODO: Replace all "route and reach. info." with "route reach info" or "RouteReachInfo". Also DTN
+//route information or reach info or whatervs
