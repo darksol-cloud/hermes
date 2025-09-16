@@ -19,7 +19,7 @@ pub trait BpReaderDaemon {
     async fn start_reader(&mut self) -> Result<(), DaemonError>;
 
     /// Initializes the reader client connection to the BP implementation.
-    async fn init(&mut self) -> Result<(), BpError>;
+    async fn init_reader(&mut self) -> Result<(), BpError>;
 }
 
 #[async_trait]
@@ -38,5 +38,5 @@ pub trait BpWriterDaemon {
     async fn start_writer(&mut self) -> Result<(), DaemonError>;
 
     /// Initializes the writer client connection to the BP implementation.
-    async fn init(&mut self) -> Result<(), BpError>;
+    async fn init_writer(&mut self) -> Result<(), BpError>;
 }

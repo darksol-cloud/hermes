@@ -5,50 +5,56 @@ use std::path::PathBuf;
 
 use hermes::errors::DaemonError;
 
-/// TOML config file serde interface
-/// Represents the configuration file
+/// TOML config file serde interface.
+///
+/// Represents the configuration file.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Config {
     bgp_daemon: BgpDaemonKind,
-    dtn_daemon: BpDaemonKind,
+    bp_daemon: BpDaemonKind,
     bird: Option<BirdConf>,
     ud3tn: Option<Ud3tnConf>,
     // Add yours here TODO: Document this process in docs
 }
 
-/// TOML config file serde interface
-/// Supported BGP implementations
+/// TOML config file serde interface.
+///
+/// Supported BGP implementations.
 #[derive(Debug, Clone, Deserialize)]
 pub enum BgpDaemonKind {
     #[serde(rename = "bird")]
     Bird,
 }
 
-/// TOML config file serde interface
-/// Supported DTN implementations
+/// TOML config file serde interface.
+///
+/// Supported BP implementations.
 #[derive(Debug, Clone, Deserialize)]
 pub enum BpDaemonKind {
     #[serde(rename = "ud3tn")]
     Ud3tn,
 }
 
-/// TOML config file serde interface
-/// Configuration options for the BIRD daemon
+/// TOML config file serde interface.
+///
+/// Configuration options for the BIRD daemon.
 #[derive(Debug, Clone, Deserialize)]
 pub struct BirdConf {
     pub socket: PathBuf,
     pub config: PathBuf,
 }
 
-/// TOML config file serde interface
-/// Configuration options for the uD3TN daemon
+/// TOML config file serde interface.
+///
+/// Configuration options for the uD3TN daemon.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Ud3tnConf {
     pub socket: PathBuf,
-    pub secret: String,
+    pub reader_secret: String,
+    pub writer_secret: String,
 }
 
-/// Every possible BGP config variants
+/// Every possible BGP config variants.
 #[derive(Debug)]
 pub enum BgpConfigKind {
     Bird(BirdConf),
@@ -60,7 +66,7 @@ impl From<BirdConf> for BgpConfigKind {
     }
 }
 
-/// Every possible DTN config variants
+/// Every possible BP config variants.
 #[derive(Debug)]
 pub enum BpConfigKind {
     Ud3tn(Ud3tnConf),
@@ -72,16 +78,16 @@ impl From<Ud3tnConf> for BpConfigKind {
     }
 }
 
-/// Final Hermes configuration
+/// Final Hermes configuration.
 #[derive(Debug)]
 pub struct ValidatedConfig {
     pub bgp_daemon: BgpDaemonKind,
-    pub dtn_daemon: BpDaemonKind,
+    pub bp_daemon: BpDaemonKind,
     pub bgp_config: BgpConfigKind,
-    pub dtn_config: BpConfigKind,
+    pub bp_config: BpConfigKind,
 }
 
-/// Retrieves the configuration file path from the environment
+/// Retrieves the configuration file path from the environment.
 pub(crate) async fn get_config_path() -> Result<PathBuf, DaemonError> {
     let hermesd_config =
         env::var("HERMESD_CONFIG").unwrap_or_else(|_| "/etc/hermesd/config.toml".to_string());
@@ -98,7 +104,7 @@ pub(crate) async fn get_config_path() -> Result<PathBuf, DaemonError> {
     Ok(config_path)
 }
 
-/// Deserializes the configuration file into a Config struct
+/// Deserializes the configuration file into a Config struct.
 pub(crate) async fn load_config(config_path: PathBuf) -> Result<Config, DaemonError> {
     let file = fs::read(config_path.clone())
         .expect("Could not read config file")
@@ -109,50 +115,40 @@ pub(crate) async fn load_config(config_path: PathBuf) -> Result<Config, DaemonEr
     toml::from_str::<Config>(&file).map_err(|e| DaemonError::ConfigParsingError(e.to_string()))
 }
 
-// TODO: make this DRY. This is code duplication, and adding more to it is dupe too.
 /// Validates the configuration file
+///
 /// Returns a valid config or an error if the configuration is invalid
 //TODO: pass the configs as references instead of cloning them and making a new config
 pub(crate) async fn validate_config(config: &Config) -> Result<ValidatedConfig, DaemonError> {
-    let mut validated_config = ValidatedConfig {
+    // For a given daemon, ensure the corresponding configuration is defined and retrieve it
+    let bgp_config: BgpConfigKind = match config.bgp_daemon {
+        BgpDaemonKind::Bird => ensure_present("bird", &config.bird).await?.into(),
+    };
+
+    let bp_config: BpConfigKind = match config.bp_daemon {
+        BpDaemonKind::Ud3tn => ensure_present("ud3tn", &config.ud3tn).await?.into(),
+    };
+
+    let validated_config = ValidatedConfig {
         bgp_daemon: config.bgp_daemon.clone(),
-        dtn_daemon: config.dtn_daemon.clone(),
-        bgp_config: BgpConfigKind::Bird(BirdConf {
-            socket: PathBuf::new(),
-            config: PathBuf::new(),
-        }),
-        dtn_config: BpConfigKind::Ud3tn(Ud3tnConf {
-            socket: PathBuf::new(),
-            secret: String::new(),
-        }),
+        bp_daemon: config.bp_daemon.clone(),
+        bgp_config,
+        bp_config,
     };
 
-    // For a given daemon, ensure the corresponding configuration is defined
-    match config.bgp_daemon {
-        BgpDaemonKind::Bird => {
-            validated_config.bgp_config = ensure_present("bird", &config.bird).await?.into();
-        }
-    };
-
-    match config.dtn_daemon {
-        BpDaemonKind::Ud3tn => {
-            validated_config.dtn_config = ensure_present("ud3tn", &config.ud3tn).await?.into()
-        }
-    };
-
-    return Ok(validated_config);
+    Ok(validated_config)
 }
 
-/// Ensures that the specified configuration is present
-/// Returns the configuration if present, or an error if not
+/// Ensures that the specified configuration is present.
+///
+/// Returns the configuration if present, or an error if not.
 async fn ensure_present<T>(kind: &str, config: &Option<T>) -> Result<T, DaemonError>
 where
-    T: Clone, //TODO: Make sure this is a BpConfig or BgpConfig
+    T: Clone,
 {
     if config.is_none() {
         Err(DaemonError::ConfigValidationError(format!(
-            "'{}' specified but no configuration defined",
-            kind
+            "'{kind}' specified but no configuration defined",
         )))
     } else {
         Ok(config.clone().unwrap())

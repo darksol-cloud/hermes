@@ -9,7 +9,9 @@ pub enum DaemonError {
     ConfigParsingError(String),
     ConfigValidationError(String),
     InitializationError(String),
-    DaemonStopped,
+    HermesStopped,
+    BgpDaemonStopped,
+    BpDaemonStopped,
 
     TypeError(TypeError),
 
@@ -32,8 +34,14 @@ impl fmt::Display for DaemonError {
             DaemonError::InitializationError(msg) => {
                 write!(f, "Initialization error: {msg}")
             }
-            DaemonError::DaemonStopped => {
-                write!(f, "The Hermes daemon has stopped.")
+            DaemonError::HermesStopped => {
+                write!(f, "Hermes has stopped.")
+            }
+            DaemonError::BgpDaemonStopped => {
+                write!(f, "The BGP daemon has stopped.")
+            }
+            DaemonError::BpDaemonStopped => {
+                write!(f, "The BP daemon has stopped.")
             }
             DaemonError::BpError(e) => {
                 write!(f, "DTN error: {e}")

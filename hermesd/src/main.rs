@@ -1,54 +1,111 @@
 pub mod config;
-pub mod dtn;
-pub mod errors;
 
-use config::{
-    BgpConfig, BgpDaemonKind, DtnConfig, DtnDaemonKind, get_config_path, load_config,
+use std::str::FromStr;
+
+use crate::config::{
+    BgpConfigKind, BgpDaemonKind, BpConfigKind, BpDaemonKind, get_config_path, load_config,
     validate_config,
 };
-use errors::DaemonError;
+use config::ValidatedConfig;
+use hermes::bgp::interface::{BgpReader, BgpWriter};
+use hermes::bgp::{adapters::bird, interface::BgpReaderDaemon, interface::BgpWriterDaemon};
+use hermes::bp::interface::BpWriterDaemon;
+use hermes::bp::{adapters::ud3tn, interface::BpReaderDaemon};
+use hermes::errors::DaemonError;
+use hermes::types::{Eid, RouteReachInfo};
 
-use crate::dtn::ud3tn;
+async fn bgp_read_thread<T>(mut bgp_client: T) -> Result<(), DaemonError>
+where
+    T: BgpReaderDaemon,
+{
+    bgp_client.start_reader();
+    Err(DaemonError::BgpDaemonStopped)
+}
+
+async fn bgp_write_thread<T>(mut bgp_client: T) -> Result<(), DaemonError>
+where
+    T: BgpWriterDaemon,
+{
+    bgp_client.start_writer();
+    Err(DaemonError::BgpDaemonStopped)
+}
+
+async fn bp_read_thread<T>(mut bp_client: T) -> Result<(), DaemonError>
+where
+    T: BpReaderDaemon,
+{
+    bp_client.start_reader();
+    Err(DaemonError::BpDaemonStopped)
+}
+
+async fn bp_write_thread<T>(mut bp_client: T) -> Result<(), DaemonError>
+where
+    T: BpWriterDaemon,
+{
+    bp_client.start_writer();
+    Err(DaemonError::BpDaemonStopped)
+}
 
 #[tokio::main]
 async fn main() -> Result<(), DaemonError> {
+    // Initialize logger
+    tracing_subscriber::fmt::init();
+
+    // Parse configuration file
     let config_path = get_config_path().await?;
     let config = load_config(config_path).await?;
     let validated_config = validate_config(&config).await?;
 
-    dbg!(config);
+    // Create the BGP and BP client configuration structs
+    let mut bgp_client = match validated_config.bgp_config {
+        BgpConfigKind::Bird(bird_conf) => {
+            bird::BirdClient::new(bird_conf.socket, bird_conf.config).await?
+        }
+    };
 
-    // Start the BGP routines
-    match validated_config.bgp_daemon {
-        BgpDaemonKind::Bird => match validated_config.bgp_config {
-            BgpConfig::Bird(bird_conf) => {
-                let socket = bird_conf.socket;
-                let config = bird_conf.config;
-                //bird::init(socket, config).await?;
-            }
-        },
-    }
+    let mut bp_client = match validated_config.bp_config {
+        BpConfigKind::Ud3tn(ud3tn_conf) => {
+            ud3tn::Ud3tnClient::new(
+                ud3tn_conf.socket,
+                ud3tn_conf.reader_secret,
+                ud3tn_conf.writer_secret,
+            )
+            .await?
+        }
+    };
 
-    // Start the DTN routines
-    match validated_config.dtn_daemon {
-        DtnDaemonKind::Ud3tn => match validated_config.dtn_config {
-            DtnConfig::Ud3tn(ud3tn_conf) => {
-                let socket = ud3tn_conf.socket;
-                let secret = ud3tn_conf.secret;
+    // Initialize both BGP and BP clients
+    bgp_client.init_reader().await.map_err(|e| {
+        DaemonError::InitializationError(format!("Failed to initialize BGP reader: {e}"))
+    })?;
+    bgp_client.init_writer().await.map_err(|e| {
+        DaemonError::InitializationError(format!("Failed to initialize BGP writer: {e}"))
+    })?;
+    bp_client.init_writer().await.map_err(|e| {
+        DaemonError::InitializationError(format!("Failed to initialize BP reader: {e}"))
+    })?;
+    bp_client.init_writer().await.map_err(|e| {
+        DaemonError::InitializationError(format!("Failed to initialize BP writer: {e}"))
+    })?;
 
-                ud3tn::init_reader(socket.clone(), secret.clone()).await?;
+    // Start the BGP and BP threads in separate threads
+    let (res_bgp_read, res_bgp_write, res_bp_read, res_bp_write) = tokio::join!(
+        bgp_read_thread(bgp_client),
+        bgp_write_thread(bgp_client),
+        bp_read_thread(bp_client),
+        bp_write_thread(bp_client)
+    );
+    //TODO: Make Hermes stop every thread if any thread returns with an error. There's already
+    //error types for that.
 
-                // Example usage of the writer. Will be called by event-driven BGP reader.
-                /*
-                use hermes::dtn::adapters::ud3tn::Ud3tn;
+    // Return thread errors if any
+    res_bgp_read?;
+    res_bgp_write?;
+    res_bp_read?;
+    res_bp_write?;
 
-                let ud3tn_writer = ud3tn::init_writer(socket.clone(), secret.clone()).await?;
-                let dtn_route = ud3tn::DtnRoutingInfo
-                ud3tn::send(&mut ud3tn_writer, dtn_route).await?;
-                */
-            }
-        },
-    }
+    //TODO:
+    // Once this is coded, code the way of linking each adapter's reader to the other's writer.
 
-    Ok(())
+    Err(DaemonError::HermesStopped)
 }

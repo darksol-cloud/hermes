@@ -19,7 +19,7 @@ pub trait BgpReaderDaemon {
     async fn start_reader(&mut self) -> Result<(), DaemonError>;
 
     /// Initializes the reader client connection to the BGP implementation.
-    async fn init(&mut self) -> Result<(), BgpError>;
+    async fn init_reader(&mut self) -> Result<(), BgpError>;
 }
 
 #[async_trait]
@@ -38,5 +38,5 @@ pub trait BgpWriterDaemon {
     async fn start_writer(&mut self) -> Result<(), DaemonError>;
 
     /// Initializes the writer client connection to the BGP implementation.
-    async fn init(&mut self) -> Result<(), BgpError>;
+    async fn init_writer(&mut self) -> Result<(), BgpError>;
 }
