@@ -1,5 +1,8 @@
-use crate::{errors::BpError, errors::DaemonError, types::RouteReachInfo};
 use async_trait::async_trait;
+
+use crate::bgp::interface::BgpWriter;
+use crate::errors::{BpError, DaemonError};
+use crate::types::RouteReachInfo;
 
 /// Interface with the BGP implementation, for adapters to implement.
 
@@ -16,7 +19,9 @@ pub trait BpReaderDaemon {
     /// The async reader daemon is usually a hook or loop that reads route reachability information
     /// from the BP implementation using a pre-initialized reader client connection to the BP
     /// implementation.
-    async fn start_reader(&mut self) -> Result<(), DaemonError>;
+    async fn start_reader<T>(&mut self, bgp_write_hook: &mut T) -> Result<(), DaemonError>
+    where
+        T: BgpWriter + std::marker::Send;
 
     /// Initializes the reader client connection to the BP implementation.
     async fn init_reader(&mut self) -> Result<(), BpError>;
@@ -32,11 +37,6 @@ pub trait BpWriter {
 
 #[async_trait]
 pub trait BpWriterDaemon {
-    /// The async writer daemon is usually a hook or loop that sends route reachability information
-    /// to the BP implementation using a pre-initialized writer client connection to the BP
-    /// implementation.
-    async fn start_writer(&mut self) -> Result<(), DaemonError>;
-
     /// Initializes the writer client connection to the BP implementation.
     async fn init_writer(&mut self) -> Result<(), BpError>;
 }

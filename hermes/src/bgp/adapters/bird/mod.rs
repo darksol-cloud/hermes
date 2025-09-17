@@ -3,7 +3,9 @@
 use std::path::PathBuf;
 use tracing::{error, info, warn};
 
-use crate::{errors::BgpError, errors::DaemonError, types::RouteReachInfo};
+use crate::bp::interface::BpWriter;
+use crate::errors::{BgpError, DaemonError};
+use crate::types::RouteReachInfo;
 
 pub mod errors;
 pub mod plug;
@@ -65,7 +67,10 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
     /// a loop that reads route reachability information using a birdc binary and its socket
     /// defined in the pre-initialized BirdClient struct, then calls the corresponding BP writer
     /// hook to send the route reachability information to the BP implementation.
-    async fn start_reader(&mut self) -> Result<(), DaemonError> {
+    async fn start_reader<T>(&mut self, bp_write_hook: &mut T) -> Result<(), DaemonError>
+    where
+        T: BpWriter + std::marker::Send,
+    {
         //This function is dirty because it doesn't use self.read(). See self.read()
         loop {
             // Read a route from the socket
@@ -73,7 +78,7 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
                 Ok(routes) => {
                     for route in routes {
                         info!("Retrieved route from BIRD: {:?}", route);
-                        //TODO: Call the Configured DTN hook here, via a Hermes function.
+                        bp_write_hook.write(route).await; //TODO: manage errors
                     }
                 }
                 Err(BirdError::BirdcParsingError(e)) => {
@@ -130,12 +135,5 @@ impl<'a> BgpWriterDaemon for BirdClient<'a> {
     /// BIRD.
     async fn init_writer(&mut self) -> Result<(), BgpError> {
         Ok(()) //TODO: could check here that config file exists?
-    }
-
-    /// There is no dedicated long-lived async task initialized here like there is for the BIRD
-    /// reader daemon, so there is no procedure to start. Writing route reachability information to
-    /// BIRD is simply done by calling the .write() method on Ud3tnWriter.
-    async fn start_writer(&mut self) -> Result<(), DaemonError> {
-        Ok(())
     }
 }

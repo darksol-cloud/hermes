@@ -1,58 +1,66 @@
 pub mod config;
 
+use hermes::bgp::interface::BgpWriter;
 use std::str::FromStr;
+use tracing::error;
 
 use crate::config::{
     BgpConfigKind, BgpDaemonKind, BpConfigKind, BpDaemonKind, get_config_path, load_config,
     validate_config,
 };
 use config::ValidatedConfig;
-use hermes::bgp::interface::{BgpReader, BgpWriter};
 use hermes::bgp::{adapters::bird, interface::BgpReaderDaemon, interface::BgpWriterDaemon};
 use hermes::bp::interface::BpWriterDaemon;
+use hermes::bp::interface::{BpReader, BpWriter};
 use hermes::bp::{adapters::ud3tn, interface::BpReaderDaemon};
 use hermes::errors::DaemonError;
-use hermes::types::{Eid, RouteReachInfo};
+use hermes::types::{Cla, Eid, RouteReachInfo};
 
-async fn bgp_read_thread<T>(mut bgp_client: T) -> Result<(), DaemonError>
+async fn bgp_read_thread<T, X>(mut bgp_client: T, mut bp_client: X) -> Result<(), DaemonError>
 where
     T: BgpReaderDaemon,
+    X: BpWriter + std::marker::Send,
 {
     bgp_client
-        .start_reader()
+        .start_reader(&mut bp_client)
         .await
         .map_err(|e| DaemonError::BgpDaemonStopped(e.to_string()))
 }
 
-async fn bgp_write_thread<T>(mut bgp_client: T) -> Result<(), DaemonError>
+/*
+async fn bgp_write_thread<X>(mut bgp_client: X) -> Result<(), DaemonError>
 where
-    T: BgpWriterDaemon,
+    X: BgpWriterDaemon,
 {
     bgp_client
         .start_writer()
         .await
         .map_err(|e| DaemonError::BgpDaemonStopped(e.to_string()))
 }
+*/
 
-async fn bp_read_thread<T>(mut bp_client: T) -> Result<(), DaemonError>
+async fn bp_read_thread<T, X>(mut bp_client: T, mut bgp_client: X) -> Result<(), DaemonError>
 where
     T: BpReaderDaemon,
+    X: BgpWriter + std::marker::Send,
 {
     bp_client
-        .start_reader()
+        .start_reader(&mut bgp_client)
         .await
         .map_err(|e| DaemonError::BpDaemonStopped(e.to_string()))
 }
 
-async fn bp_write_thread<T>(mut bp_client: T) -> Result<(), DaemonError>
+/*
+async fn bp_write_thread<X>(mut bp_client: X) -> Result<(), DaemonError>
 where
-    T: BpWriterDaemon,
+    X: BpWriterDaemon,
 {
     bp_client
         .start_writer()
         .await
         .map_err(|e| DaemonError::BpDaemonStopped(e.to_string()))
 }
+*/
 
 #[tokio::main]
 async fn main() -> Result<(), DaemonError> {
@@ -89,7 +97,7 @@ async fn main() -> Result<(), DaemonError> {
     bgp_client.init_writer().await.map_err(|e| {
         DaemonError::InitializationError(format!("Failed to initialize BGP writer: {e}"))
     })?;
-    bp_client.init_writer().await.map_err(|e| {
+    bp_client.init_reader().await.map_err(|e| {
         DaemonError::InitializationError(format!("Failed to initialize BP reader: {e}"))
     })?;
     bp_client.init_writer().await.map_err(|e| {
@@ -97,23 +105,16 @@ async fn main() -> Result<(), DaemonError> {
     })?;
 
     // Start the BGP and BP threads in separate threads
-    let (res_bgp_read, res_bgp_write, res_bp_read, res_bp_write) = tokio::join!(
-        bgp_read_thread(bgp_client.clone()), //TODO: Sad cloning.
-        bgp_write_thread(bgp_client),
-        bp_read_thread(bp_client.clone()),
-        bp_write_thread(bp_client)
+    let (res_bgp_read, res_bp_read) = tokio::join!(
+        bgp_read_thread(bgp_client.clone(), bp_client.clone()), //TODO: Sad cloning.
+        bp_read_thread(bp_client.clone(), bgp_client.clone()),
     );
     //TODO: Make Hermes stop every thread if any thread returns with an error. There's already
     //error types for that.
 
     // Return thread errors if any
     res_bgp_read?;
-    res_bgp_write?;
     res_bp_read?;
-    res_bp_write?;
-
-    //TODO:
-    // Once this is coded, code the way of linking each adapter's reader to the other's writer.
 
     Err(DaemonError::HermesStopped(
         "All threads have stopped".to_string(),

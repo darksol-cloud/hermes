@@ -7,8 +7,8 @@ use tokio::sync::Mutex;
 use tracing::{debug, error, info, warn};
 
 use crate::{
-    errors::BpError,
-    errors::DaemonError,
+    bgp::interface::BgpWriter,
+    errors::{BpError, DaemonError},
     types::{Cla, Eid, RouteReachInfo}, //TODO: try removing Cla and EID here
 };
 
@@ -149,14 +149,16 @@ impl BpReaderDaemon for Ud3tnClient {
     /// a loop that reads route reachability information from the local AAPv2 UNIX socket defined
     /// in the pre-initialized Ud3tnClient struct, then calls the corresponding BGP writer hook to
     /// send the route reachability information to the BP implementation.
-
-    async fn start_reader(&mut self) -> Result<(), DaemonError> {
+    async fn start_reader<T>(&mut self, bgp_write_hook: &mut T) -> Result<(), DaemonError>
+    where
+        T: BgpWriter + std::marker::Send,
+    {
         loop {
             // Read a route and reach. info. from the socket
             match self.read().await {
                 Ok(route) => {
                     info!("Received route from uD3TN: {:?}", route);
-                    //TODO: Call the configured BGP (adapter's) hook (also rename the relevant code to adapter hooks)
+                    bgp_write_hook.write(route).await; //TODO: manage errors
                 }
                 //TODO: This is an error from the lib. But, if I don't use it here, do I ever use it?
                 //I'd like it wrapped in the daemonerror.
@@ -244,13 +246,6 @@ impl BpWriter for Ud3tnClient {
 
 #[async_trait::async_trait]
 impl BpWriterDaemon for Ud3tnClient {
-    /// There is no dedicated long-lived async task initialized here like there is for the uD3TN
-    /// reader daemon, so there is no procedure to start. Writing route reachability information to
-    /// uD3TN is simply done by calling the .write() method on Ud3tnClient.
-    async fn start_writer(&mut self) -> Result<(), DaemonError> {
-        Ok(())
-    }
-
     /// Initializes the writer connection to the uD3TN AAPv2 socket with the given secret.
     async fn init_writer(&mut self) -> Result<(), BpError> {
         info!("Initializing uD3TN writer client connection");
