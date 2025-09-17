@@ -78,6 +78,7 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
                 Ok(routes) => {
                     for route in routes {
                         info!("Retrieved route from BIRD: {:?}", route);
+                        info!("Sending route to BP daemon...");
                         bp_write_hook.write(route).await; //TODO: manage errors
                     }
                 }

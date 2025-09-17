@@ -2,6 +2,12 @@
 //!
 //! Provides abstractions over connections to DTN & BGP daemons, EID reachability information, and
 //! transfer of EID reachability information between the two.
+//!
+//! Note: Hermes does not remember the routes it sent over or removed from a peer in any way (not
+//! even in memory), nor does it poll the configured daemons to know if they are already aware of a
+//! given route. This means it assumes that a given route needs to be sent or removed from a
+//! daemon. However, those features (route reachability information storage, storage checks...) can
+//! be implemented at the adapter level in the adapter's structs.
 
 //TODO: Activate this lint >:3
 //#![deny(missing_docs)]

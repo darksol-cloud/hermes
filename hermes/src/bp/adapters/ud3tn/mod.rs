@@ -88,8 +88,6 @@ impl BpReader for Ud3tnClient {
     /// Returns an error if the routing information cannot be read.
     async fn read(&mut self) -> Result<RouteReachInfo, BpError> {
         let msg_size = socket::read_varint(&mut self.reader_socket_stream).await?;
-        info!("Read message size: {}", msg_size);
-
         let msg = socket::read_msg(&mut self.reader_socket_stream, msg_size).await?;
 
         let link = match msg.msg {
@@ -158,6 +156,7 @@ impl BpReaderDaemon for Ud3tnClient {
             match self.read().await {
                 Ok(route) => {
                     info!("Received route from uD3TN: {:?}", route);
+                    info!("Sending route to BGP daemon...");
                     bgp_write_hook.write(route).await; //TODO: manage errors
                 }
                 //TODO: This is an error from the lib. But, if I don't use it here, do I ever use it?
@@ -196,7 +195,6 @@ impl BpWriter for Ud3tnClient {
     ///
     /// Returns an error if the routing information cannot be sent.
     async fn write(&mut self, rri: RouteReachInfo) -> Result<(), BpError> {
-        info!("Sending uD3TN AAPv2 Link message...");
         let eid: Eid = rri.eid;
         let cla: Cla = rri.cla;
 
@@ -209,9 +207,9 @@ impl BpWriter for Ud3tnClient {
         };
 
         if rri.reachable {
-            info!("Sending link up for eid: {}, cla: {}", eid, cla);
+            debug!("Sending link (up) for eid: {}, cla: {}", eid, cla);
         } else {
-            info!("Sending link down for eid: {}, cla: {}", eid, cla);
+            debug!("Sending link (down) for eid: {}, cla: {}", eid, cla);
         }
 
         let link = proto::create_link(
@@ -229,15 +227,14 @@ impl BpWriter for Ud3tnClient {
             socket::SendableMessage::AapMessage(msg),
         )
         .await?;
-        debug!("Sent link");
+        debug!("Link sent");
 
         let msg_size = socket::read_varint(&mut self.writer_socket_stream).await?;
-        debug!("Read next message's size: {}", msg_size);
-
         let ack = socket::read_response(&mut self.writer_socket_stream, msg_size).await?;
         debug!("Received Ack response of status: {}", ack.response_status);
 
         //TODO: Handle negative responses here! Return Ok only if Ack is Ok.
+
         info!("uD3TN AAPv2 Link message sent");
 
         Ok(())
@@ -276,8 +273,6 @@ pub(crate) async fn init_either(
 
     // Read Welcome message
     let msg_size = socket::read_varint(socket_stream).await?;
-    debug!("Read next message's size: {}", msg_size);
-
     let msg = socket::read_msg(socket_stream, msg_size).await?;
 
     let welcome = match msg.msg {
@@ -305,8 +300,6 @@ pub(crate) async fn init_either(
     debug!("Sent connection config");
 
     let msg_size = socket::read_varint(socket_stream).await?;
-    debug!("Read next message's size: {}", msg_size);
-
     let ack = socket::read_response(socket_stream, msg_size).await?;
     debug!("Received Ack response of status: {}", ack.response_status);
 
