@@ -1,7 +1,6 @@
 //! BGP adapter interface implementation for BIRD.
 
 use std::path::PathBuf;
-use std::time::Duration;
 use tracing::{error, info, warn};
 
 use crate::{errors::BgpError, errors::DaemonError, types::RouteReachInfo};
@@ -47,9 +46,10 @@ impl<'a> BgpReader for BirdClient<'a> {
     ///
     /// Returns an error if the routing information cannot be read.
     async fn read(&mut self) -> Result<RouteReachInfo, BgpError> {
-        let rri = plug::read_birdc(self.socket_path.clone()).await?; //TODO: Bery
-        //stupid clone
-        Ok(rri)
+        // Due to plug::read_birdc() returning a vector of RouteReachInfo, the read function cannot
+        // be used, and read_birdc has to be used directly.
+        // This is due to the limitations of reading routes from BIRD using birdc.
+        unimplemented!();
     }
 }
 
@@ -58,7 +58,7 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
     /// There is no connection to initialize to start reading route reachability information from
     /// BIRD.
     async fn init_reader(&mut self) -> Result<(), BgpError> {
-        Ok(())
+        Ok(()) //TODO: could check here that socket exists?
     }
 
     /// Initializes the reader client connection to BIRD. This reader daemon implementation starts
@@ -66,19 +66,25 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
     /// defined in the pre-initialized BirdClient struct, then calls the corresponding BP writer
     /// hook to send the route reachability information to the BP implementation.
     async fn start_reader(&mut self) -> Result<(), DaemonError> {
+        //This function is dirty because it doesn't use self.read(). See self.read()
         loop {
             // Read a route from the socket
-            match self.read().await {
-                Ok(route) => {
-                    info!("Retrieved route from BIRD: {:?}", route);
-                    //TODO: Call the Configured DTN hook here, via a Hermes function.
+            match plug::read_birdc(self.socket_path.clone()).await {
+                Ok(routes) => {
+                    for route in routes {
+                        info!("Retrieved route from BIRD: {:?}", route);
+                        //TODO: Call the Configured DTN hook here, via a Hermes function.
+                    }
+                }
+                Err(BirdError::BirdcParsingError(e)) => {
+                    error!("Error reading route: {e}");
                 }
                 Err(e) => {
                     error!("Error reading route: {e}");
-                    return Err(e.into());
+                    return Err(DaemonError::BgpError(BgpError::BirdError(e.into())));
                 }
             }
-            std::thread::sleep(Duration::from_secs(5));
+            std::thread::sleep(std::time::Duration::from_secs(5)); //TODO: make configurable
         }
     }
 }
@@ -95,20 +101,24 @@ impl<'a> BgpWriter for BirdClient<'a> {
     async fn write(&mut self, route: RouteReachInfo) -> Result<(), BgpError> {
         if route.reachable {
             // Send the route to BIRD
+            info!("Writing route to BIRD...");
             plug::birdconf_write(
                 &route.eid,
                 &route.cla,
                 self.config_path.clone(), //More bery shtuupid clone
             )
             .await?;
+            info!("Route written");
         } else {
             // Delete the route from BIRD
+            info!("Deleting route from BIRD...");
             plug::birdconf_remove(
                 &route.eid,
                 &route.cla,
                 self.config_path.clone(), //And another one!
             )
             .await?;
+            info!("Route deleted");
         }
         Ok(())
     }
@@ -119,7 +129,7 @@ impl<'a> BgpWriterDaemon for BirdClient<'a> {
     /// There is no connection to initialize to start sending route reachability information to
     /// BIRD.
     async fn init_writer(&mut self) -> Result<(), BgpError> {
-        Ok(())
+        Ok(()) //TODO: could check here that config file exists?
     }
 
     /// There is no dedicated long-lived async task initialized here like there is for the BIRD

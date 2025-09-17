@@ -25,3 +25,5 @@ pub mod types;
 //route information or reach info or whatervs. "routing information" too.
 
 //TODO: Add tracing in adapters such as ud3tn messages sending/sent, etc.
+
+//TODO: Replace all PathBuf that don't get modified with &Path

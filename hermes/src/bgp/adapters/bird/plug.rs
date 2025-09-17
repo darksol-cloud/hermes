@@ -21,11 +21,10 @@ use super::errors::BirdError;
 
 /// Try to read the initial AAPv2 byte from the UNIX socket stream
 // TODO: This currently cannot handle multiple routes/via-s
-pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<RouteReachInfo, BirdError> {
-    let output = Command::new("sudo")
-        .arg(socket_path.into_os_string())
+pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<Vec<RouteReachInfo>, BirdError> {
+    let output = Command::new("/socket/path/birdc") //TODO: Make configurable
         .arg("-s")
-        .arg("/tmp/bird.ctl")
+        .arg(socket_path.into_os_string())
         .arg("show")
         .arg("route")
         .output()
@@ -39,62 +38,74 @@ pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<RouteReachInfo, B
     // Regex for the via line
     let via_re = Regex::new(r"via ([0-9\.]+)").unwrap();
 
-    let scheme;
-    let value;
-    let addr;
+    let mut results = Vec::new();
+    let mut lines = stdout.lines().peekable();
 
-    if let Some(caps) = eid_re.captures(&stdout) {
-        let scheme_id = caps.get(1).unwrap().as_str();
-        let eid_str = caps.get(2).unwrap().as_str();
+    while let Some(line) = lines.next() {
+        if let Some(caps) = eid_re.captures(line) {
+            let scheme_id = caps.get(1).unwrap().as_str();
+            let eid_str = caps.get(2).unwrap().as_str();
 
-        scheme = match scheme_id {
-            "0" => UriScheme::Dtn,
-            "1" => UriScheme::Ipn, //TODO: change to 0?
-            _ => {
-                return Err(BirdError::BirdcParsingError(format!(
-                    "unknown URI scheme {scheme_id}"
-                )));
+            let scheme = match scheme_id {
+                "0" => UriScheme::Dtn,
+                "1" => UriScheme::Ipn, //TODO: change to 0?
+                _ => {
+                    return Err(BirdError::BirdcParsingError(format!(
+                        "unknown URI scheme {scheme_id}"
+                    )));
+                }
+            };
+
+            let value = match scheme {
+                UriScheme::Ipn => EidValue::IpnEidValue(
+                    IpnEidValue::from_str(eid_str)
+                        .map_err(|e| BirdError::BirdcParsingError(format!("bad EID value: {e}")))?,
+                ),
+                UriScheme::Dtn => EidValue::DtnEidValue(
+                    DtnEidValue::from_str(eid_str)
+                        .map_err(|e| BirdError::BirdcParsingError(format!("bad EID value: {e}")))?,
+                ),
+            };
+
+            // The next line (or one shortly after) should have the Next Hop ("via") address
+            let mut addr: Option<String> = None;
+            while let Some(next_line) = lines.peek() {
+                if let Some(via_caps) = via_re.captures(next_line) {
+                    addr = Some(via_caps.get(1).unwrap().as_str().to_string());
+                    lines.next(); // consume the via line
+                    break;
+                } else if eid_re.is_match(next_line) {
+                    // break early if the next EID starts
+                    break;
+                }
+                lines.next(); // skip unrelated lines
             }
-        };
 
-        value = match scheme {
-            UriScheme::Ipn => EidValue::IpnEidValue(
-                IpnEidValue::from_str(eid_str)
-                    .map_err(|e| BirdError::BirdcParsingError(format!("bad EID value: {e}")))?,
-            ),
-            UriScheme::Dtn => EidValue::DtnEidValue(
-                DtnEidValue::from_str(eid_str)
-                    .map_err(|e| BirdError::BirdcParsingError(format!("bad EID value: {e}")))?,
-            ),
-        };
-    } else {
+            let addr = addr.ok_or_else(|| {
+                BirdError::BirdcParsingError("could not find Next Hop line to parse".into())
+            })?;
+
+            let eid = Eid { scheme, value };
+            let cla = Cla {
+                kind: ClaKind::MTcpCl,
+                address: addr,
+            };
+
+            results.push(RouteReachInfo {
+                eid,
+                cla,
+                reachable: true,
+            });
+        }
+    }
+
+    if results.is_empty() {
         return Err(BirdError::BirdcParsingError(
-            "could not find EID line to parse".into(),
+            "no valid routes found in birdc output".into(),
         ));
     }
 
-    if let Some(caps) = via_re.captures(&stdout) {
-        addr = caps.get(1).unwrap().as_str().to_string();
-    } else {
-        return Err(BirdError::BirdcParsingError(
-            "could not find Next Hop line to parse".into(),
-        ));
-    }
-
-    let eid = Eid { scheme, value };
-
-    let cla = Cla {
-        kind: ClaKind::MTcpCl,
-        address: addr,
-    };
-
-    dbg!(&eid, &cla, &cla.address);
-
-    Ok(RouteReachInfo {
-        eid,
-        cla,
-        reachable: true,
-    })
+    Ok(results)
 }
 
 /// Add a static route into BIRD config and reload
@@ -109,7 +120,10 @@ pub(super) async fn birdconf_write(
         //this: https://rust-lang.github.io/api-guidelines/interoperability.html#types-eagerly-implement-common-traits-c-common-traits
         .map_err(|e| BirdError::BirdConfReadError(e.to_string()))?;
 
-    let route_line = format!(" route \"{}\" via {};", eid.value, cla.address);
+    let route_line = format!(
+        " route \"{}\":\"{}\" via {};",
+        eid.scheme, eid.value, cla.address
+    );
 
     // Check if the route already exists
     if config.contains(&route_line) {
@@ -170,7 +184,10 @@ pub(super) async fn birdconf_remove(
     let config = fs::read_to_string(config_path.clone().into_os_string())
         .map_err(|e| BirdError::BirdConfReadError(e.to_string()))?;
 
-    let route_line = format!("route \"{}\" via {};", eid.value, cla.address);
+    let route_line = format!(
+        "route \"{}\":\"{}\" via {};",
+        eid.scheme, eid.value, cla.address
+    );
 
     let mut new_config = String::new();
     let mut removed = false; // Track if we removed a route
