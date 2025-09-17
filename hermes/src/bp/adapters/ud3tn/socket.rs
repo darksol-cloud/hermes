@@ -56,7 +56,6 @@ pub(super) async fn read_varint(stream: &mut Arc<Mutex<UnixStream>>) -> Result<u
         read_exact_or_error!(stream, &mut byte, "Unexpected EOF while reading varint")?;
 
         let b = byte[0];
-        info!("read varint byte: {}", b);
 
         // Merge the 7 varint payload bits into the accumulating value
         value |= ((b & 0x7F) as u64) << shift;

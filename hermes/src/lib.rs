@@ -23,3 +23,5 @@ pub mod types;
 
 //TODO: Replace all "route and reach. info." with "route reach info" or "RouteReachInfo". Also DTN
 //route information or reach info or whatervs. "routing information" too.
+
+//TODO: Add tracing in adapters such as ud3tn messages sending/sent, etc.

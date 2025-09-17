@@ -162,7 +162,6 @@ impl BpReaderDaemon for Ud3tnClient {
                 //I'd like it wrapped in the daemonerror.
                 Err(BpError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus)) => {
                     info!("Encountered link with unspecified status, ignoring");
-                    continue;
                 }
                 Err(e) => {
                     error!("Error reading route: {e}");
@@ -174,6 +173,7 @@ impl BpReaderDaemon for Ud3tnClient {
 
     /// Initializes the reader connection to the uD3TN AAPv2 socket with the given secret.
     async fn init_reader(&mut self) -> Result<(), BpError> {
+        info!("Initializing uD3TN reader client connection");
         init_either(
             &mut self.reader_socket_stream,
             self.reader_secret.clone(),
@@ -217,6 +217,7 @@ impl BpWriter for Ud3tnClient {
             eid.to_string(),
             cla.to_string(),
             aap2::LinkFlags::LinkFlagDirect, //TODO: Is this correct...? In all cases?
+                                             // (reachable/non-reachable...)
         );
         let msg = proto::create_aap_message(Msg::Link(link));
 
@@ -252,6 +253,7 @@ impl BpWriterDaemon for Ud3tnClient {
 
     /// Initializes the writer connection to the uD3TN AAPv2 socket with the given secret.
     async fn init_writer(&mut self) -> Result<(), BpError> {
+        info!("Initializing uD3TN writer client connection");
         init_either(
             &mut self.writer_socket_stream,
             self.writer_secret.clone(),
@@ -268,8 +270,6 @@ pub(crate) async fn init_either(
     secret: String,
     is_subscriber: bool,
 ) -> Result<(), BpError> {
-    info!("Initializing uD3TN reader client connection");
-
     // Read init byte
     let initbyte = socket::read_initial_byte(socket_stream).await?;
     if initbyte != socket::INIT_BYTE {
@@ -296,9 +296,14 @@ pub(crate) async fn init_either(
     debug!("Read Welcome message: {:?}", welcome);
 
     // Configure the client
-    // TODO: If that fails, dD3TN may still have the EID bug
-    //let endpoint_id: String = "dtn://hermes/reader".to_string(); (or "..writer")
-    let config = proto::create_connection_config(is_subscriber, secret);
+    let mut config = proto::create_connection_config(is_subscriber, secret);
+    if is_subscriber {
+        config.endpoint_id = "dtn://hermes/reader".to_string(); //TODO: These lines (and the mut)
+    //is a workaround to a uD3TN bug (doc says I shouldn't have to specify an EID if I'm only
+    //configuring)
+    } else {
+        config.endpoint_id = "dtn://hermes/writer".to_string();
+    }
     let msg = proto::create_aap_message(Msg::Config(config));
 
     socket::send_msg(socket_stream, socket::SendableMessage::AapMessage(msg)).await?;
@@ -312,7 +317,7 @@ pub(crate) async fn init_either(
 
     //TODO: check the ack status here (write a function for that?)
 
-    info!("uD3TN reader client connection initialized");
+    info!("uD3TN client connection initialized");
 
     Ok(())
 }

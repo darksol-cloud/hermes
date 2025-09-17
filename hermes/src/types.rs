@@ -142,8 +142,7 @@ impl FromStr for IpnEidValue {
     type Err = TypeError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let value = &s[4..];
-        let parts: Vec<&str> = value.split('.').collect();
+        let parts: Vec<&str> = s.split('.').collect();
         if parts.len() != 2 {
             return Err(TypeError::InvalidEidValue(format!(
                 "Invalid IPN scheme EID value: {s}"
@@ -219,7 +218,9 @@ impl FromStr for DtnEidValue {
             //Or open issue to start it with //? (Breaking API change!(?))
             //Discuss about it
             return Ok(DtnEidValue {
-                node_name: None, //TODO: Is this right? And for storage too?
+                node_name: None, //TODO: Is this right? And for storage too? I should return a
+                //special error for storage & other stuff that's not recognized/not none or //...,
+                //and ignore them.
                 demux_name: None,
             });
         } else {
