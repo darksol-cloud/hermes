@@ -86,5 +86,5 @@ To run the CLI from this README's directory, use:
 
 ```bash
 cargo run -p hermes-cli -- --help
-RUST_LOG=debug cargo run -p hermes-cli -- -e dtn://testnode/testsvc -s some/path/ud3tn.aap2.socket -x yoursecret -c mtcp:localhost:4225
+RUST_LOG=debug cargo run -p hermes-cli -- -e dtn://testnode/testsvc -s some/path/ud3tn.aap2.socket -r readersecret -w writersecret -c mtcp:localhost:4225
 ```
