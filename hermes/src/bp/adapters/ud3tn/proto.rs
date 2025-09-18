@@ -16,6 +16,7 @@ pub fn create_aap_message(msg: aap2::aap_message::Msg) -> aap2::AapMessage {
 pub fn create_aap_response(status: aap2::ResponseStatus) -> aap2::AapResponse {
     aap2::AapResponse {
         response_status: status.into(),
+        ..Default::default()
     }
 }
 
