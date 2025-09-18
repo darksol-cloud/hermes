@@ -30,11 +30,17 @@ The build output is in `./target/`.
 
 From this README's directory:
 
+You can build either the software binaries, or a container image:
+
 ```bash
-nix-build ./default.nix
+# Build the software
+nix-build default.nix -A hermes
+
+# Or build a container image
+nix-build default.nix -A image
 ```
 
-The build output is in `./result/`.
+In either case, the build output is `./result`.
 
 ## Using Hermes
 
@@ -47,6 +53,24 @@ RUST_LOG=error HERMESD_CONFIG=./hermesd.toml hermesd
 If `HERMESD_CONFIG` is not given, the path is assumed to be `/etc/hermesd/config.toml`.
 
 More logging levels (by order of increasing verbosity): 'error', 'warn', 'info', 'debug', 'trace'.
+
+To use the built container image with Docker:
+
+```
+# Load the built container image
+docker load < result
+
+# The image will appear as hermes:<semver>
+docker images
+REPOSITORY   TAG       IMAGE ID       CREATED        SIZE
+hermes       1.0.0     89b40bf509f5   55 years ago   53.8MB
+
+# Run the container with our own configuration file
+docker run -v ./hermesd.toml:/etc/hermesd/config.toml hermes:1.0.0 
+
+# Run the container with our own configuration file, but with a different path than /etc/hermesd/config.toml in the container filesystem
+docker run -e HERMESD_CONFIG=./etc/hermesd-in.toml -v ./hermesd.toml:/etc/hermesd-in.toml hermes
+```
 
 ## Development
 
