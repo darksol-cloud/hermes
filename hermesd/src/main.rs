@@ -27,18 +27,6 @@ where
         .map_err(|e| DaemonError::BgpDaemonStopped(e.to_string()))
 }
 
-/*
-async fn bgp_write_thread<X>(mut bgp_client: X) -> Result<(), DaemonError>
-where
-    X: BgpWriterDaemon,
-{
-    bgp_client
-        .start_writer()
-        .await
-        .map_err(|e| DaemonError::BgpDaemonStopped(e.to_string()))
-}
-*/
-
 async fn bp_read_thread<T, X>(mut bp_client: T, mut bgp_client: X) -> Result<(), DaemonError>
 where
     T: BpReaderDaemon,
@@ -49,18 +37,6 @@ where
         .await
         .map_err(|e| DaemonError::BpDaemonStopped(e.to_string()))
 }
-
-/*
-async fn bp_write_thread<X>(mut bp_client: X) -> Result<(), DaemonError>
-where
-    X: BpWriterDaemon,
-{
-    bp_client
-        .start_writer()
-        .await
-        .map_err(|e| DaemonError::BpDaemonStopped(e.to_string()))
-}
-*/
 
 #[tokio::main]
 async fn main() -> Result<(), DaemonError> {

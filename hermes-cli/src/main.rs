@@ -2,10 +2,10 @@ use clap::Parser;
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use hermes::dtn::adapters::ud3tn::Ud3tnWriter;
-use hermes::dtn::interface::{DtnDaemonWriter, DtnInterfaceWriter};
+use hermes::bp::adapters::ud3tn::Ud3tnClient;
+use hermes::bp::interface::{BpWriter, BpWriterDaemon};
 use hermes::errors::DaemonError;
-use hermes::types::{Cla, DtnRoutingInfo, Eid};
+use hermes::types::{Cla, Eid, RouteReachInfo};
 
 /// A CLI to propagate EID routing information to DTN protocol implementations.
 #[derive(Parser)]
@@ -23,9 +23,13 @@ struct Cli {
     #[arg(short, long)]
     socket: PathBuf,
 
-    /// uD3TN secret. Required (FIB control authentication type)
-    #[arg(short = 'x', long)]
-    secret: String,
+    /// uD3TN writer secret. Required (FIB control authentication type)
+    #[arg(short = 'r', long)]
+    reader_secret: String,
+
+    /// uD3TN reader secret. Required (FIB control authentication type)
+    #[arg(short = 'w', long)]
+    writer_secret: String,
 
     /// Increase debug verbosity
     //TODO: This does nothing yet, currently tracing with env-filter is used
@@ -43,7 +47,8 @@ async fn main() -> Result<(), DaemonError> {
     let eid = Eid::from_str(&cli.eid).expect("Failed to parse EID URI");
     let cla = Cla::from_str(&cli.cla).expect("Failed to parse CLA");
     let socket = cli.socket;
-    let secret = cli.secret.clone();
+    let reader_secret = cli.reader_secret.clone();
+    let writer_secret = cli.writer_secret.clone();
 
     println!("EID: {eid}");
     println!("CLA: {cla}");
@@ -60,18 +65,19 @@ async fn main() -> Result<(), DaemonError> {
     }
 
     // The new route to propagate
-    let dtn_route = DtnRoutingInfo {
+    let dtn_route = RouteReachInfo {
         eid: eid.clone(),
         cla: cla.clone(),
         reachable: true,
     };
 
     // Configure uD3TN AAPv2 writer client
-    let mut ud3tn_writer = Ud3tnWriter::new(socket.clone(), secret.clone()).await?;
+    let mut ud3tn_client =
+        Ud3tnClient::new(socket.clone(), reader_secret.clone(), writer_secret.clone()).await?;
 
-    ud3tn_writer.init_writer().await?;
+    ud3tn_client.init_writer().await?;
 
-    ud3tn_writer.write(dtn_route).await?;
+    ud3tn_client.write(dtn_route).await?;
 
     Ok(())
 }

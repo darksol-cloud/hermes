@@ -55,7 +55,7 @@ impl fmt::Display for Eid {
 }
 
 /// Supported BP URI schemes, as defined in XYZ TODO: review docs.
-#[derive(Clone, Debug, clap::ValueEnum)]
+#[derive(Clone, Debug)]
 pub enum UriScheme {
     Ipn,
     Dtn,
