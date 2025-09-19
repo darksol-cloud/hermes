@@ -52,4 +52,3 @@ in
 {
   inherit hermes image;
 }
-

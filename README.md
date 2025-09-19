@@ -69,7 +69,7 @@ hermes       1.0.0     89b40bf509f5   55 years ago   53.8MB
 docker run -v ./hermesd.toml:/etc/hermesd/config.toml hermes:1.0.0 
 
 # Run the container with our own configuration file, but with a different path than /etc/hermesd/config.toml in the container filesystem
-docker run -e HERMESD_CONFIG=./etc/hermesd-in.toml -v ./hermesd.toml:/etc/hermesd-in.toml hermes
+docker run -e HERMESD_CONFIG=./etc/hermesd-in.toml -v ./hermesd.toml:/etc/hermesd-in.toml hermes:1.0.0
 ```
 
 ## Development
