@@ -10,6 +10,7 @@ use tracing::info;
 use super::{errors::Ud3tnError, proto::aap2};
 
 /// Macro to read exactly the specified number of bytes from the stream, or return an error
+//TODO: Add timeout and/or use tokio codec for framed data reading/writing.
 macro_rules! read_exact_or_error {
     ($stream:expr, $buf:expr, $err_msg:expr) => {{
         $stream
@@ -163,4 +164,202 @@ pub(super) async fn send_msg(
             }
             _ => e.into(),
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::bp::adapters::ud3tn::proto::aap2::ResponseStatus;
+
+    use super::*;
+    use prost::Message;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    fn make_streams() -> (Arc<Mutex<UnixStream>>, Arc<Mutex<UnixStream>>) {
+        // Create a pair of connected streams for testing
+        let (client, server) = UnixStream::pair().unwrap();
+        (Arc::new(Mutex::new(client)), Arc::new(Mutex::new(server)))
+    }
+
+    #[tokio::test]
+    async fn test_read_initial_byte_ok() {
+        let (mut client, server) = make_streams();
+        {
+            let mut s = server.lock().await;
+            s.write_all(&[INIT_BYTE]).await.unwrap();
+        }
+
+        let byte = read_initial_byte(&mut client).await.unwrap();
+        assert_eq!(byte, INIT_BYTE);
+    }
+
+    #[tokio::test]
+    async fn test_read_varint_single_byte() {
+        let (mut client, server) = make_streams();
+        {
+            let mut s = server.lock().await;
+            // varint = 150 (0x96 0x01)
+            s.write_all(&[0x96, 0x01]).await.unwrap();
+        }
+
+        let val = read_varint(&mut client).await.unwrap();
+        assert_eq!(val, 150);
+    }
+
+    #[tokio::test]
+    async fn test_send_and_read_aap_message() {
+        let (mut client, mut server) = make_streams();
+
+        // Build a Welcome message
+        let welcome = aap2::Welcome {
+            node_id: "ipn:4.2".to_string(),
+        };
+        let msg = aap2::AapMessage {
+            msg: Some(aap2::aap_message::Msg::Welcome(welcome.clone())),
+        };
+
+        // Send from client side
+        let send_task = tokio::spawn(async move {
+            send_msg(&mut client, SendableMessage::AapMessage(msg))
+                .await
+                .unwrap();
+        });
+
+        // Read from server side
+        let recv_task = tokio::spawn(async move {
+            let mut len_buf = [0u8; 1];
+            {
+                let mut s = server.lock().await;
+                s.read_exact(&mut len_buf).await.unwrap();
+            }
+            let msg_len = len_buf[0] as u64;
+            read_msg(&mut server, msg_len).await.unwrap()
+        });
+
+        let (_, received) = tokio::join!(send_task, recv_task);
+        let received = received.unwrap();
+
+        match received.msg.unwrap() {
+            aap2::aap_message::Msg::Welcome(w) => {
+                assert_eq!(w.node_id, "ipn:4.2");
+            }
+            _ => panic!("Expected Welcome message"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_send_and_read_response() {
+        let (mut client, mut server) = make_streams();
+
+        let response = aap2::AapResponse {
+            response_status: ResponseStatus::Ack.into(),
+            ..Default::default()
+        };
+
+        let send_task = tokio::spawn(async move {
+            send_msg(&mut client, SendableMessage::AapResponse(response))
+                .await
+                .unwrap();
+        });
+
+        let recv_task = tokio::spawn(async move {
+            let mut len_buf = [0u8; 1];
+            {
+                let mut s = server.lock().await;
+                s.read_exact(&mut len_buf).await.unwrap();
+            }
+            let msg_len = len_buf[0] as u64;
+            read_response(&mut server, msg_len).await.unwrap()
+        });
+
+        let (_, received) = tokio::join!(send_task, recv_task);
+        let received = received.unwrap();
+
+        assert_eq!(received.response_status, ResponseStatus::Ack.into());
+    }
+
+    // Now negative tests / unhappy/error path
+
+    #[tokio::test]
+    async fn test_read_initial_byte_eof() {
+        let (mut client, server) = make_streams();
+        drop(server);
+
+        let err = read_initial_byte(&mut client).await.unwrap_err();
+        match err {
+            Ud3tnError::ProtoDecodeError(msg) => {
+                assert!(msg.contains("Failed to read initial byte"));
+            }
+            _ => panic!("Expected ProtoDecodeError, got {err:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_read_varint_eof_midway() {
+        let (mut client, server) = make_streams();
+        {
+            let mut s = server.lock().await;
+            // write only the first byte of a multi-byte varint
+            s.write_all(&[0x96]).await.unwrap();
+            s.shutdown().await.unwrap();
+        }
+
+        let err = read_varint(&mut client).await.unwrap_err();
+        match err {
+            Ud3tnError::ProtoDecodeError(msg) => {
+                assert!(msg.contains("Unexpected EOF while reading varint"));
+            }
+            _ => panic!("Expected ProtoDecodeError, got {err:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_read_msg_wrong_type() {
+        let (mut client, server) = make_streams();
+
+        // Encode a Response but try to read it as a Message
+        let response = aap2::AapResponse {
+            ..Default::default()
+        };
+        let mut buf = Vec::new();
+        response.encode_length_delimited(&mut buf).unwrap();
+
+        {
+            let mut s = server.lock().await;
+            s.write_all(&buf).await.unwrap();
+        }
+
+        // Extract length prefix manually
+        let len = buf[0] as u64;
+
+        let err = read_msg(&mut client, len).await.unwrap_err();
+        match err {
+            Ud3tnError::ProtoDecodeError(msg) => {
+                assert!(msg.contains("Expected AAPMessage"));
+            }
+            _ => panic!("Expected ProtoDecodeError, got {err:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_send_msg_broken_pipe() {
+        let (mut client, server) = make_streams();
+
+        // Drop server so client writes to closed socket
+        drop(server);
+
+        let response = aap2::AapResponse {
+            ..Default::default()
+        };
+
+        let err = send_msg(&mut client, SendableMessage::AapResponse(response))
+            .await
+            .unwrap_err();
+
+        match err {
+            Ud3tnError::Ud3tnSocketIoError(msg) => {
+                assert_eq!(msg, "Socket closed");
+            }
+            _ => panic!("Expected Ud3tnSocketIoError, got {err:?}"),
+        }
+    }
 }
