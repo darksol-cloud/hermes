@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable #hmm...
+
+      - name: Build Hermes binaries
+        run: nix-build -A hermes -o result
+      - name: Build container image
+        run: nix-build -A image -o hermes.tar.gz
+
+      - name: Rename artifacts for release
+        run: |
+          mkdir dist
+          cp result/bin/hermesd dist/hermesd-${{ github.ref_name }}-${{ runner.os }}-${{ runner.arch }}
+          cp result/bin/hermes-cli dist/hermes-cli-${{ github.ref_name }}-${{ runner.os }}-${{ runner.arch }}
+          cp hermes.tar.gz dist/hermes-${{ github.ref_name }}.tar.gz
+
+      - name: Upload release artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Below pushes the image to the org packages
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Load and push to GHCR
+        run: |
+          docker load < hermes.tar.gz
+          IMAGE_NAME=$(docker images --format "{{.Repository}}:{{.Tag}}" | head -n1) # e.g. hermes:1.0.0
+          IMAGE_REPO=${IMAGE_NAME%:*} # e.g. hermes
+          docker tag $IMAGE_NAME ghcr.io/${{ github.repository_owner }}/${IMAGE_NAME}
+          docker tag $IMAGE_NAME ghcr.io/${{ github.repository_owner }}/${IMAGE_REPO}:latest
+          docker push ghcr.io/${{ github.repository_owner }}/$IMAGE_NAME
+          docker push ghcr.io/${{ github.repository_owner }}/$IMAGE_REPO:latest

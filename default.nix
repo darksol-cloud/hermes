@@ -20,12 +20,12 @@ let
 
       bgp_daemon = "bird"
       bp_daemon = "ud3tn"
-      
+
       [ud3tn]
       socket = "/socket/path/ud3tn.aap2.socket"
       reader_secret = "a reader secret 23"
       writer_secret = "a writer secret 42"
-      
+
       [bird]
       socket = "/tmp/bird.ctl"
       config = "/etc/bird/bird.conf"
