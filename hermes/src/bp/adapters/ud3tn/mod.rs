@@ -78,7 +78,6 @@ impl Ud3tnClient {
 // Reader implementation
 use crate::bp::interface::{BpReader, BpReaderDaemon};
 
-#[async_trait::async_trait]
 impl BpReader for Ud3tnClient {
     /// Reads routing information from uD3TN in the form of a Link message from the local AAPv2
     /// local UNIX socket using a pre-initialized Ud3tnClient client struct.
@@ -141,7 +140,6 @@ impl BpReader for Ud3tnClient {
     }
 }
 
-#[async_trait::async_trait]
 impl BpReaderDaemon for Ud3tnClient {
     /// Initializes the reader client connection to uD3TN. This reader daemon implementation starts
     /// a loop that reads route reachability information from the local AAPv2 UNIX socket defined
@@ -187,7 +185,6 @@ impl BpReaderDaemon for Ud3tnClient {
 // Writer implementation
 use crate::bp::interface::{BpWriter, BpWriterDaemon};
 
-#[async_trait::async_trait]
 impl BpWriter for Ud3tnClient {
     /// Sends routing information to uD3TN in the form of a Link message through the local AAPv2
     /// UNIX socket using a pre-initialized Ud3tnClient client struct, and a route reachability
@@ -241,7 +238,6 @@ impl BpWriter for Ud3tnClient {
     }
 }
 
-#[async_trait::async_trait]
 impl BpWriterDaemon for Ud3tnClient {
     /// Initializes the writer connection to the uD3TN AAPv2 socket with the given secret.
     async fn init_writer(&mut self) -> Result<(), BpError> {

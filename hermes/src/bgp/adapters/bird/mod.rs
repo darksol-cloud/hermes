@@ -39,7 +39,6 @@ impl<'a> BirdClient<'a> {
 // Reader implementation
 use crate::bgp::interface::{BgpReader, BgpReaderDaemon};
 
-#[async_trait::async_trait]
 impl<'a> BgpReader for BirdClient<'a> {
     /// Reads routing information from BIRD, using a birdc binary and a pre-initialized BirdClient
     /// client struct.
@@ -55,7 +54,6 @@ impl<'a> BgpReader for BirdClient<'a> {
     }
 }
 
-#[async_trait::async_trait]
 impl<'a> BgpReaderDaemon for BirdClient<'a> {
     /// There is no connection to initialize to start reading route reachability information from
     /// BIRD.
@@ -98,7 +96,6 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
 // Writer implementation
 use crate::bgp::interface::{BgpWriter, BgpWriterDaemon};
 
-#[async_trait::async_trait]
 impl<'a> BgpWriter for BirdClient<'a> {
     /// Sends routing information to BIRD by writing to its configuration file, using a
     /// pre-initialized BirdClient client struct, and a route reachability information struct.
@@ -130,7 +127,6 @@ impl<'a> BgpWriter for BirdClient<'a> {
     }
 }
 
-#[async_trait::async_trait]
 impl<'a> BgpWriterDaemon for BirdClient<'a> {
     /// There is no connection to initialize to start sending route reachability information to
     /// BIRD.
