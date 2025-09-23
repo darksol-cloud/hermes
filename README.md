@@ -2,29 +2,36 @@
 
 A messenger between BGP and BP implementations.
 
-Hermes enables compatibility between DTN and BGP implementations for sharing EID reachability information.
+Hermes enables compatibility between BP and BGP implementations to share EID reachability information.
 
-Note: Hermes does not remember the routes it sent over or removed from a peer in any way (not
-even in memory), nor does it poll the configured daemons to know if they are already aware of a
-given route.
-This means it assumes that a given route needs to be sent or removed from a
-daemon.
-However, those features (route reachability information storage, storage checks...) can
-be implemented at the adapter level in the adapter's structs.
+Note: Hermes itself does not remember the routes it sent over or removed from a peer in any way (not even in memory), nor does it poll the configured daemons to know if they are already aware of a given route.
+This means it assumes that a given route needs to be sent or removed from a daemon.
+However, those features (route reachability information storage, storage checks...) can be implemented at the adapter level (such as in the adapter's structs).
 
-To run the CLI from this directory, use:
+## Deploying Hermes
 
-## Building Hermes
+### Environment variables
 
-### With `cargo`
+The daemon uses the following environment variables:
+
+- `RUST_LOG`: specifies logging verbosity.
+  By order of increasing verbosity: `info`, `warn`, `error`, `debug`, `trace`.
+- `HERMESD_CONFIG`: specifies the path of the daemon's configuration file.
+  If `HERMESD_CONFIG` is not given, the path is assumed to be `/etc/hermesd/config.toml`.
+
+### With Docker
 
 From this README's directory:
 
 ```bash
-cargo build -r --all
+# Run the container with our own configuration file
+docker run -v ./hermesd.toml:/etc/hermesd/config.toml:ro hermes:1.0.0 
+
+# Run the container with our own configuration file, but with a different path than /etc/hermesd/config.toml in the container's filesystem
+docker run -e HERMESD_CONFIG=/etc/hermesd.toml -v ./hermesd.toml:/etc/hermesd.toml:ro hermes:1.0.0
 ```
 
-The build output is in `./target/`.
+## Building Hermes
 
 ### With Nix
 
@@ -34,43 +41,30 @@ You can build either the software binaries, or a container image:
 
 ```bash
 # Build the software
-nix-build default.nix -A hermes
+nix-build default.nix -A hermes -o result
 
 # Or build a container image
-nix-build default.nix -A image
+nix-build default.nix -A image -o hermes.tar.gz
+
+# You could then load the built container image into Docker
+docker load < hermes.tar.gz
 ```
 
 In either case, the build output is `./result`.
 
-## Using Hermes
+### With `cargo`
 
-To run the daemon, use:
+You will need the following software dependencies:
+
+- [protoc](https://protobuf.dev/installation/) Protobuf compiler
+
+To build Hermes, run the following from this README's directory to build the binaries:
 
 ```bash
-RUST_LOG=error HERMESD_CONFIG=./hermesd.toml hermesd
+cargo build -r --all
 ```
 
-If `HERMESD_CONFIG` is not given, the path is assumed to be `/etc/hermesd/config.toml`.
-
-More logging levels (by order of increasing verbosity): 'error', 'warn', 'info', 'debug', 'trace'.
-
-To use the built container image with Docker:
-
-```
-# Load the built container image
-docker load < result
-
-# The image will appear as hermes:<semver>
-docker images
-REPOSITORY   TAG       IMAGE ID       CREATED        SIZE
-hermes       1.0.0     89b40bf509f5   55 years ago   53.8MB
-
-# Run the container with our own configuration file
-docker run -v ./hermesd.toml:/etc/hermesd/config.toml hermes:1.0.0 
-
-# Run the container with our own configuration file, but with a different path than /etc/hermesd/config.toml in the container filesystem
-docker run -e HERMESD_CONFIG=./etc/hermesd-in.toml -v ./hermesd.toml:/etc/hermesd-in.toml hermes:1.0.0
-```
+The build output is in `./target/`.
 
 ## Development
 
