@@ -10,4 +10,5 @@ writer_secret = "another secure something"
 
 [bird]
 socket = "/tmp/bird.ctl"
+birdc = "/usr/bin/birdc"
 config = "/etc/bird/bird.conf"

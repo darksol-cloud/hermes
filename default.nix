@@ -4,7 +4,7 @@ let
   # Build Hermes
   hermes = pkgs.rustPlatform.buildRustPackage rec {
     pname = "hermes";
-    version = "1.0.0";
+    version = "0.1.0";
     src = pkgs.lib.cleanSource ./.;
     cargoLock.lockFile = ./Cargo.lock;
     buildInputs = [ pkgs.protobuf ];
@@ -35,7 +35,7 @@ let
   # Build a container image
   image = pkgs.dockerTools.buildImage {
     name = "hermes";
-    tag = "1.0.0";
+    tag = "0.1.0";
     copyToRoot = pkgs.buildEnv {
       name = "hermes-root";
       paths = [ hermes defaultConfig ];

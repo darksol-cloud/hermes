@@ -41,6 +41,7 @@ pub enum BpDaemonKind {
 #[derive(Debug, Clone, Deserialize)]
 pub struct BirdConf {
     pub socket: PathBuf,
+    pub birdc: PathBuf,
     pub config: PathBuf,
 }
 

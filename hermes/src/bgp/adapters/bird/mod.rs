@@ -19,6 +19,7 @@ pub struct BirdClient<'a> {
     /// TODO: add doc comments on these structs' fields
     socket_path: &'a PathBuf,
     config_path: &'a PathBuf,
+    birdc_path: &'a PathBuf,
 }
 //TODO: should be pointers, the socket and config paths
 
@@ -28,9 +29,14 @@ impl<'a> BirdClient<'a> {
     //TODO: On all the constructor functions everywhere, change config param. to be a reference
     //(&PathBuf or whatever the path equivalent is). Same for other params that should not be
     //copied, are just read, and should be only passed as reference.
-    pub async fn new(socket_path: &'a PathBuf, config_path: &'a PathBuf) -> Result<Self, BgpError> {
+    pub async fn new(
+        socket_path: &'a PathBuf,
+        birdc_path: &'a PathBuf,
+        config_path: &'a PathBuf,
+    ) -> Result<Self, BgpError> {
         Ok(BirdClient {
             socket_path,
+            birdc_path,
             config_path,
         })
     }
@@ -72,7 +78,7 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
         //This function is dirty because it doesn't use self.read(). See self.read()
         loop {
             // Read a route from the socket
-            match plug::read_birdc(self.socket_path.clone()).await {
+            match plug::read_birdc(self.socket_path.clone(), self.birdc_path.clone()).await {
                 Ok(routes) => {
                     for route in routes {
                         info!("Retrieved route from BIRD: {:?}", route);
@@ -108,6 +114,8 @@ impl<'a> BgpWriter for BirdClient<'a> {
             plug::birdconf_write(
                 &route.eid,
                 &route.cla,
+                self.socket_path.clone(),
+                self.birdc_path.clone(),
                 self.config_path.clone(), //More bery shtuupid clone
             )
             .await?;
@@ -118,6 +126,8 @@ impl<'a> BgpWriter for BirdClient<'a> {
             plug::birdconf_remove(
                 &route.eid,
                 &route.cla,
+                self.socket_path.clone(),
+                self.birdc_path.clone(),
                 self.config_path.clone(), //And another one!
             )
             .await?;

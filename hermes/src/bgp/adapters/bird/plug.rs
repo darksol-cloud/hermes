@@ -21,8 +21,11 @@ use super::errors::BirdError;
 
 /// Try to read the initial AAPv2 byte from the UNIX socket stream
 // TODO: This currently cannot handle multiple routes/via-s
-pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<Vec<RouteReachInfo>, BirdError> {
-    let output = Command::new("/socket/path/birdc") //TODO: Make configurable
+pub(super) async fn read_birdc(
+    socket_path: PathBuf,
+    birdc_path: PathBuf,
+) -> Result<Vec<RouteReachInfo>, BirdError> {
+    let output = Command::new(birdc_path.into_os_string()) // Dangerous
         .arg("-s")
         .arg(socket_path.into_os_string())
         .arg("show")
@@ -112,6 +115,8 @@ pub(super) async fn read_birdc(socket_path: PathBuf) -> Result<Vec<RouteReachInf
 pub(super) async fn birdconf_write(
     eid: &Eid,
     cla: &Cla,
+    socket_path: PathBuf,
+    birdc_path: PathBuf,
     config_path: PathBuf,
 ) -> Result<(), BirdError> {
     let mut config = fs::read_to_string(config_path.clone().into_os_string()) //TODO:
@@ -172,13 +177,15 @@ pub(super) async fn birdconf_write(
     fs::write(config_path, config).map_err(|e| BirdError::BirdConfWriteError(e.to_string()))?;
 
     // Reload config
-    birdc_reload()
+    birdc_reload(socket_path, birdc_path)
 }
 
 /// Remove a static route from BIRD config and reload
 pub(super) async fn birdconf_remove(
     eid: &Eid,
     cla: &Cla,
+    socket_path: PathBuf,
+    birdc_path: PathBuf,
     config_path: PathBuf,
 ) -> Result<(), BirdError> {
     let config = fs::read_to_string(config_path.clone().into_os_string())
@@ -208,15 +215,14 @@ pub(super) async fn birdconf_remove(
     fs::write(config_path, new_config).map_err(|e| BirdError::BirdConfWriteError(e.to_string()))?;
 
     // Reload config
-    birdc_reload()
+    birdc_reload(socket_path, birdc_path)
 }
 
 /// Call birdc for BIRD to re-read the config
-fn birdc_reload() -> Result<(), BirdError> {
-    let status = Command::new("sudo")
-        .arg("/config/path/birdc")
+fn birdc_reload(socket_path: PathBuf, birdc_path: PathBuf) -> Result<(), BirdError> {
+    let status = Command::new(birdc_path.into_os_string()) // Dangerous
         .arg("-s")
-        .arg("/tmp/bird.ctl")
+        .arg(socket_path.into_os_string())
         .arg("configure")
         .status()
         .map_err(|e| BirdError::BirdcReconfError(e.to_string()))?;

@@ -51,7 +51,7 @@ async fn main() -> Result<(), DaemonError> {
     // Create the BGP and BP client configuration structs
     let mut bgp_client = match &validated_config.bgp_config {
         BgpConfigKind::Bird(bird_conf) => {
-            bird::BirdClient::new(&bird_conf.socket, &bird_conf.config).await?
+            bird::BirdClient::new(&bird_conf.socket, &bird_conf.birdc, &bird_conf.config).await?
         }
     };
 
