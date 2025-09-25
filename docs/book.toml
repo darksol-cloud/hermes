@@ -3,3 +3,7 @@ authors = ["Théo Tchilinguirian"]
 language = "en"
 src = "src"
 title = "DARKSOL documentation"
+
+[output.html]
+default-theme = "rust"
+preferred-dark-theme = "rust"
