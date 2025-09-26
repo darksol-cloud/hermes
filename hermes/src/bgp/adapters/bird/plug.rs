@@ -50,8 +50,8 @@ pub(super) async fn read_birdc(
             let eid_str = caps.get(2).unwrap().as_str();
 
             let scheme = match scheme_id {
-                "0" => UriScheme::Dtn,
-                "1" => UriScheme::Ipn, //TODO: change to 0?
+                "0" => UriScheme::Ipn,
+                "1" => UriScheme::Dtn,
                 _ => {
                     return Err(BirdError::BirdcParsingError(format!(
                         "unknown URI scheme {scheme_id}"
