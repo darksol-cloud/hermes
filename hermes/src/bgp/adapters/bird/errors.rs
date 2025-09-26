@@ -4,10 +4,12 @@ use core::fmt;
 #[derive(Clone, Debug)]
 pub enum BirdError {
     BirdSocketIoError(String),
+    BirdSocketError(String),
     ConnectionError(String),
     BirdcError(String),
     BirdcParsingError(String),
     BirdcReconfError(String),
+    BirdConfError(String),
     BirdConfReadError(String),
     BirdConfWriteError(String),
     BirdConfDupRouteError(String),
@@ -20,6 +22,9 @@ impl fmt::Display for BirdError {
             BirdError::BirdSocketIoError(err) => {
                 write!(f, "BIRD socket I/O error: {err}")
             }
+            BirdError::BirdSocketError(err) => {
+                write!(f, "BIRD socket error: {err}")
+            }
             BirdError::ConnectionError(err) => {
                 write!(f, "Connection error: {err}")
             }
@@ -31,6 +36,9 @@ impl fmt::Display for BirdError {
             }
             BirdError::BirdcReconfError(err) => {
                 write!(f, "Failed to run birdc configure: {err}")
+            }
+            BirdError::BirdConfError(err) => {
+                write!(f, "BIRD config file error: {err}")
             }
             BirdError::BirdConfReadError(err) => {
                 write!(f, "Failed to read BIRD config file: {err}")

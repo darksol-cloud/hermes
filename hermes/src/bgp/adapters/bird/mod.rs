@@ -64,7 +64,27 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
     /// There is no connection to initialize to start reading route reachability information from
     /// BIRD.
     async fn init_reader(&mut self) -> Result<(), BgpError> {
-        Ok(()) //TODO: could check here that socket exists?
+        if !self
+            .socket_path
+            .try_exists()
+            .map_err(|e| BgpError::BirdError(BirdError::BirdConfError(e.to_string())))?
+        {
+            return Err(BgpError::BirdError(BirdError::BirdSocketError(format!(
+                "Socket file does not exist"
+            ))));
+        } else {
+            if !self
+                .birdc_path
+                .try_exists()
+                .map_err(|e| BgpError::BirdError(BirdError::BirdConfError(e.to_string())))?
+            {
+                return Err(BgpError::BirdError(BirdError::BirdcError(format!(
+                    "birdc binary does not exist"
+                ))));
+            } else {
+                Ok(())
+            }
+        }
     }
 
     /// Initializes the reader client connection to BIRD. This reader daemon implementation starts
@@ -141,6 +161,16 @@ impl<'a> BgpWriterDaemon for BirdClient<'a> {
     /// There is no connection to initialize to start sending route reachability information to
     /// BIRD.
     async fn init_writer(&mut self) -> Result<(), BgpError> {
-        Ok(()) //TODO: could check here that config file exists?
+        if !self
+            .config_path
+            .try_exists()
+            .map_err(|e| BgpError::BirdError(BirdError::BirdConfError(e.to_string())))?
+        {
+            return Err(BgpError::BirdError(BirdError::BirdConfError(format!(
+                "Config file does not exist"
+            ))));
+        } else {
+            Ok(())
+        }
     }
 }
