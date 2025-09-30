@@ -281,14 +281,17 @@ pub(crate) async fn init_either(
     };
     debug!("Read Welcome message: {:?}", welcome);
 
+    let node_id = welcome.node_id;
+
     // Configure the client
     let mut config = proto::create_connection_config(is_subscriber, secret);
     if is_subscriber {
-        config.endpoint_id = "dtn://hermes/reader".to_string(); //TODO: These lines (and the mut)
+        config.endpoint_id = (node_id + "hermes-reader").to_string(); //TODO: These lines (and the mut)
     //is a workaround to a uD3TN bug (doc says I shouldn't have to specify an EID if I'm only
     //configuring)
+    //TODO: And also it only works if the node has a DTN scheme ID...
     } else {
-        config.endpoint_id = "dtn://hermes/writer".to_string();
+        config.endpoint_id = (node_id + "hermes-writer").to_string();
     }
     let msg = proto::create_aap_message(Msg::Config(config));
 
