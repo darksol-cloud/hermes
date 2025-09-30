@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
 use tokio::sync::Mutex;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, error, info, trace, warn};
 
 use crate::{
     bgp::interface::BgpWriter,
@@ -86,8 +86,12 @@ impl BpReader for Ud3tnClient {
     ///
     /// Returns an error if the routing information cannot be read.
     async fn read(&mut self) -> Result<RouteReachInfo, BpError> {
+        trace!("reading varint length delimiter...");
         let msg_size = socket::read_varint(&mut self.reader_socket_stream).await?;
+        trace!("found a varint length delimiter:\n{msg_size}");
+        trace!("reading following message...");
         let msg = socket::read_msg(&mut self.reader_socket_stream, msg_size).await?;
+        trace!("found the message:\n{:#?}", msg);
 
         let link = match msg.msg {
             Some(Msg::Link(link)) => link,
@@ -150,10 +154,10 @@ impl BpReaderDaemon for Ud3tnClient {
         T: BgpWriter + std::marker::Send,
     {
         loop {
+            trace!("--- this is an iteration of the uD3TN BP reading loop ---");
             // Read a route and reach. info. from the socket
             match self.read().await {
                 Ok(route) => {
-                    info!("Received route from uD3TN: {:?}", route);
                     info!("Sending route to BGP daemon...");
                     bgp_write_hook.write(route).await.map_err(|e| {
                         DaemonError::BpError(BpError::BgpWriterFatalError(e.to_string()))

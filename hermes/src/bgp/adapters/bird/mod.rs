@@ -98,7 +98,6 @@ impl BgpReaderDaemon for BirdClient {
             match plug::read_birdc(self.socket_path.clone(), self.birdc_path.clone()).await {
                 Ok(routes) => {
                     for route in routes {
-                        info!("Retrieved route from BIRD: {:?}", route);
                         info!("Sending route to BP daemon...");
                         bp_write_hook.write(route).await.map_err(|e| {
                             DaemonError::BgpError(BgpError::BpWriterFatalError(e.to_string()))

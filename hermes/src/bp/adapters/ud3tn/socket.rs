@@ -5,7 +5,7 @@ use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tokio::sync::Mutex;
-use tracing::info;
+use tracing::{error, trace};
 
 use super::{errors::Ud3tnError, proto::aap2};
 
@@ -13,15 +13,13 @@ use super::{errors::Ud3tnError, proto::aap2};
 //TODO: Add timeout and/or use tokio codec for framed data reading/writing.
 macro_rules! read_exact_or_error {
     ($stream:expr, $buf:expr, $err_msg:expr) => {{
-        $stream
-            .lock()
-            .await
-            .read_exact($buf)
-            .await
-            .map_err(|e| match e.kind() {
+        $stream.lock().await.read_exact($buf).await.map_err(|e| {
+            error!("{}", $err_msg);
+            match e.kind() {
                 io::ErrorKind::UnexpectedEof => Ud3tnError::ProtoDecodeError($err_msg.to_string()),
                 _ => e.into(),
-            })
+            }
+        })
     }};
 }
 
@@ -47,19 +45,25 @@ pub(super) async fn read_varint(stream: &mut Arc<Mutex<UnixStream>>) -> Result<u
     let mut shift = 0; // how many bits we’ve already filled
 
     loop {
+        trace!("reading the first byte of the varint...");
         if shift >= 64 {
+            error!("Varint exceeds 10 bytes / 64 bits");
             return Err(Ud3tnError::ProtoDecodeError(
                 "Varint exceeds 10 bytes / 64 bits".to_string(),
             ));
         }
 
         let mut byte = [0u8; 1];
+        trace!("initialized the byte buffer: {:#?}", byte);
+        trace!("reading the varint byte / trying to fill the 1 byte buffer.....:");
         read_exact_or_error!(stream, &mut byte, "Unexpected EOF while reading varint")?;
+        trace!("here is read varint byte buffer: {:#?}", byte);
 
         let b = byte[0];
 
         // Merge the 7 varint payload bits into the accumulating value
         value |= ((b & 0x7F) as u64) << shift;
+        trace!("here is the accumulated varint: {value}");
 
         // MSB is non-payload bit: 0 indicates this is the last byte of the varint
         if b & 0x80 == 0 {
@@ -102,9 +106,12 @@ pub(super) async fn read_msg(
         Some(|msg: &aap2::AapMessage| match msg.msg {
             Some(aap2::aap_message::Msg::Welcome(_)) => Ok(()),
             Some(aap2::aap_message::Msg::Link(_)) => Ok(()),
-            _ => Err(Ud3tnError::ProtoDecodeError(
-                "Expected AAPMessage to be Welcome or Link".to_string(),
-            )),
+            _ => {
+                error!("Expected AAPMessage to be Welcome or Link");
+                Err(Ud3tnError::ProtoDecodeError(
+                    "Expected AAPMessage to be Welcome or Link".to_string(),
+                ))
+            }
         }),
         "Failed to decode AAP message",
     )
