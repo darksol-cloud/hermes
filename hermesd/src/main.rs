@@ -80,19 +80,30 @@ async fn main() -> Result<(), DaemonError> {
         DaemonError::InitializationError(format!("Failed to initialize BP writer: {e}"))
     })?;
 
-    // Start the BGP and BP threads in separate threads
-    let (res_bgp_read, res_bp_read) = tokio::join!(
-        bgp_read_thread(bgp_client.clone(), bp_client.clone()), //TODO: Sad cloning.
-        bp_read_thread(bp_client.clone(), bgp_client.clone()),
-    );
-    //TODO: Make Hermes stop every thread if any thread returns with an error. There's already
-    //error types for that.
+    // Start the BGP and BP readers in separate runtime threads (=tokio tasks)
+    let bp_task = tokio::spawn(bp_read_thread(bp_client.clone(), bgp_client.clone()));
+    let bgp_task = tokio::spawn(bgp_read_thread(bgp_client.clone(), bp_client.clone()));
 
-    // Return thread errors if any
-    res_bgp_read?;
-    res_bp_read?;
+    // Spawn a Tokio task for each reader.
+    // Shut down cleanly if either one crashes or stops.
+    tokio::select! {
+        res = bp_task => {
+            match res {
+                Ok(Ok(())) => error!("BP reader unexpectedly stopped cleanly"),
+                Ok(Err(e)) => error!("BP reader returned with error: {:?}", e),
+                Err(e) => error!("BP reader panicked: {:?}", e),
+            }
+        }
+        res = bgp_task => {
+            match res {
+                Ok(Ok(())) => error!("BGP reader unexpectedly stopped cleanly"),
+                Ok(Err(e)) => error!("BGP reader returned with error: {:?}", e),
+                Err(e) => error!("BGP reader panicked: {:?}", e),
+            }
+        }
+    }
 
     Err(DaemonError::HermesStopped(
-        "All threads have stopped".to_string(),
-    ))?
+        "A reader task crashed or stopped".to_string(),
+    ))
 }
