@@ -127,7 +127,9 @@ pub(super) async fn birdconf_write(
 
     let route_line = format!(
         " route \"{}\":\"{}\" via {};",
-        eid.scheme, eid.value, cla.address
+        eid.scheme,
+        eid.value,
+        cla.address.split(':').next().unwrap_or("") // Removes the port..
     );
 
     // Check if the route already exists
