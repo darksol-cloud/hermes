@@ -15,24 +15,21 @@ use errors::BirdError;
 
 /// Configuration of a BIRD client connection to a local birdc socket and BIRD configuration file.
 #[derive(Debug, Clone)]
-pub struct BirdClient<'a> {
+pub struct BirdClient {
     /// TODO: add doc comments on these structs' fields
-    socket_path: &'a PathBuf,
-    config_path: &'a PathBuf,
-    birdc_path: &'a PathBuf,
+    socket_path: PathBuf,
+    config_path: PathBuf,
+    birdc_path: PathBuf,
 }
 //TODO: should be pointers, the socket and config paths
 
-impl<'a> BirdClient<'a> {
+impl BirdClient {
     /// Instanciates a new BIRD client connection configuration struct with the given socket path
     /// and config path.
-    //TODO: On all the constructor functions everywhere, change config param. to be a reference
-    //(&PathBuf or whatever the path equivalent is). Same for other params that should not be
-    //copied, are just read, and should be only passed as reference.
     pub async fn new(
-        socket_path: &'a PathBuf,
-        birdc_path: &'a PathBuf,
-        config_path: &'a PathBuf,
+        socket_path: PathBuf,
+        birdc_path: PathBuf,
+        config_path: PathBuf,
     ) -> Result<Self, BgpError> {
         Ok(BirdClient {
             socket_path,
@@ -45,7 +42,7 @@ impl<'a> BirdClient<'a> {
 // Reader implementation
 use crate::bgp::interface::{BgpReader, BgpReaderDaemon};
 
-impl<'a> BgpReader for BirdClient<'a> {
+impl BgpReader for BirdClient {
     /// Reads routing information from BIRD, using a birdc binary and a pre-initialized BirdClient
     /// client struct.
     ///
@@ -60,7 +57,7 @@ impl<'a> BgpReader for BirdClient<'a> {
     }
 }
 
-impl<'a> BgpReaderDaemon for BirdClient<'a> {
+impl BgpReaderDaemon for BirdClient {
     /// There is no connection to initialize to start reading route reachability information from
     /// BIRD.
     async fn init_reader(&mut self) -> Result<(), BgpError> {
@@ -122,7 +119,7 @@ impl<'a> BgpReaderDaemon for BirdClient<'a> {
 // Writer implementation
 use crate::bgp::interface::{BgpWriter, BgpWriterDaemon};
 
-impl<'a> BgpWriter for BirdClient<'a> {
+impl BgpWriter for BirdClient {
     /// Sends routing information to BIRD by writing to its configuration file, using a
     /// pre-initialized BirdClient client struct, and a route reachability information struct.
     ///
@@ -157,7 +154,7 @@ impl<'a> BgpWriter for BirdClient<'a> {
     }
 }
 
-impl<'a> BgpWriterDaemon for BirdClient<'a> {
+impl BgpWriterDaemon for BirdClient {
     /// There is no connection to initialize to start sending route reachability information to
     /// BIRD.
     async fn init_writer(&mut self) -> Result<(), BgpError> {
