@@ -113,6 +113,8 @@ impl fmt::Display for TypeError {
 
 #[derive(Clone, Debug)]
 pub enum BpError {
+    BgpWriterFatalError(String),
+
     Ud3tnError(ud3tn::Ud3tnError),
 
     TypeError(TypeError),
@@ -121,6 +123,12 @@ pub enum BpError {
 impl fmt::Display for BpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            BpError::BgpWriterFatalError(fatal) => {
+                write!(
+                    f,
+                    "The associated BGP daemon's writer has encountered a fatal error: {fatal}"
+                )
+            }
             BpError::Ud3tnError(e) => {
                 write!(f, "uD3TN error: {e}")
             }
@@ -139,6 +147,8 @@ impl From<ud3tn::Ud3tnError> for BpError {
 
 #[derive(Clone, Debug)]
 pub enum BgpError {
+    BpWriterFatalError(String),
+
     BirdError(bird::BirdError),
 
     TypeError(TypeError),
@@ -147,6 +157,12 @@ pub enum BgpError {
 impl fmt::Display for BgpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            BgpError::BpWriterFatalError(fatal) => {
+                write!(
+                    f,
+                    "The associated BP daemon's writer has encountered a fatal error: {fatal}"
+                )
+            }
             BgpError::BirdError(e) => {
                 write!(f, "BIRD error: {e}")
             }

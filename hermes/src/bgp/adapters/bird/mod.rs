@@ -100,15 +100,17 @@ impl BgpReaderDaemon for BirdClient {
                     for route in routes {
                         info!("Retrieved route from BIRD: {:?}", route);
                         info!("Sending route to BP daemon...");
-                        bp_write_hook.write(route).await; //TODO: manage errors
+                        bp_write_hook.write(route).await.map_err(|e| {
+                            DaemonError::BgpError(BgpError::BpWriterFatalError(e.to_string()))
+                        })?;
                     }
                 }
                 Err(BirdError::BirdcParsingError(e)) => {
-                    error!("Error reading route: {e}");
+                    warn!("Error reading route while parsing birdc output: {e}");
                 }
                 Err(e) => {
                     error!("Error reading route: {e}");
-                    return Err(DaemonError::BgpError(BgpError::BirdError(e.into())));
+                    return Err(DaemonError::BgpError(BgpError::BirdError(e)));
                 }
             }
             std::thread::sleep(std::time::Duration::from_secs(5)); //TODO: make configurable
@@ -128,14 +130,25 @@ impl BgpWriter for BirdClient {
         if route.reachable {
             // Send the route to BIRD
             info!("Writing route to BIRD...");
-            plug::birdconf_write(
+            match plug::birdconf_write(
                 &route.eid,
                 &route.cla,
                 self.socket_path.clone(),
                 self.birdc_path.clone(),
                 self.config_path.clone(), //More bery shtuupid clone
             )
-            .await?;
+            .await
+            {
+                Ok(()) => Ok::<(), BgpError>(()),
+                Err(BirdError::BirdConfDupRouteError(e)) => {
+                    warn!("Error writing route to BIRD config: {e}");
+                    Ok(())
+                }
+                Err(e) => {
+                    error!("Error writing route: {e}");
+                    return Err(BgpError::BirdError(e));
+                }
+            }?;
             info!("Route written");
         } else {
             // Delete the route from BIRD
@@ -163,9 +176,9 @@ impl BgpWriterDaemon for BirdClient {
             .try_exists()
             .map_err(|e| BgpError::BirdError(BirdError::BirdConfError(e.to_string())))?
         {
-            return Err(BgpError::BirdError(BirdError::BirdConfError(format!(
-                "Config file does not exist"
-            ))));
+            Err(BgpError::BirdError(BirdError::BirdConfError(
+                "Config file does not exist".to_string(),
+            )))
         } else {
             Ok(())
         }

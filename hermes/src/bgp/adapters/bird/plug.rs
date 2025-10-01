@@ -134,7 +134,9 @@ pub(super) async fn birdconf_write(
 
     // Check if the route already exists
     if config.contains(&route_line) {
-        return Err(BirdError::BirdConfDupRouteError(route_line));
+        return Err(BirdError::BirdConfDupRouteError(format!(
+            "route is duplicate: {route_line}"
+        )));
     }
 
     // Check if static protocol exists

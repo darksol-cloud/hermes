@@ -155,12 +155,14 @@ impl BpReaderDaemon for Ud3tnClient {
                 Ok(route) => {
                     info!("Received route from uD3TN: {:?}", route);
                     info!("Sending route to BGP daemon...");
-                    bgp_write_hook.write(route).await; //TODO: manage errors
+                    bgp_write_hook.write(route).await.map_err(|e| {
+                        DaemonError::BpError(BpError::BgpWriterFatalError(e.to_string()))
+                    })?;
                 }
                 //TODO: This is an error from the lib. But, if I don't use it here, do I ever use it?
                 //I'd like it wrapped in the daemonerror.
                 Err(BpError::Ud3tnError(Ud3tnError::UnspecifiedLinkStatus)) => {
-                    info!("Encountered link with unspecified status, ignoring");
+                    warn!("Ignoring link with unspecified status");
                 }
                 Err(e) => {
                     error!("Error reading route: {e}");
