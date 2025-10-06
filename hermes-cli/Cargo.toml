@@ -1,6 +1,6 @@
 [package]
 name = "hermes-cli"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Théo Tchilinguirian <theo.tchlx@proton.me>"]
 description = "CLI to a Hermes DTN client"
 edition = "2024"

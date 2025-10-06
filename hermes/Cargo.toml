@@ -1,6 +1,6 @@
 [package]
 name = "hermes"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Théo Tchilinguirian <theo.tchlx@proton.me>"]
 description = "Hermes library to share DTN routing information between a DTN and a BGP implementation"
 edition = "2024"
