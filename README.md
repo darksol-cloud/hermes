@@ -24,8 +24,8 @@ The daemon uses the following environment variables:
 From this README's directory:
 
 ```bash
-# Run the container with our own configuration file
-docker run -v ./hermesd.toml:/etc/hermesd/config.toml:ro hermes:1.0.0 
+# Run the container with our own configuration file and specify the log level
+docker run -v ./hermesd.toml:/etc/hermesd/config.toml:ro -e RUST_LOG=info hermes:1.0.0
 
 # Run the container with our own configuration file, but with a different path than /etc/hermesd/config.toml in the container's filesystem
 docker run -e HERMESD_CONFIG=/etc/hermesd.toml -v ./hermesd.toml:/etc/hermesd.toml:ro hermes:1.0.0
