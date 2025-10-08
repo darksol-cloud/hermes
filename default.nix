@@ -38,7 +38,7 @@ let
     tag = "0.1.1";
     copyToRoot = pkgs.buildEnv {
       name = "hermes-root";
-      paths = [ hermes defaultConfig ];
+      paths = [ hermes defaultConfig pkgs.bash ];
       pathsToLink = [ "/bin" "/etc" ];
     };
     config = {
