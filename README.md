@@ -8,6 +8,14 @@ Note: Hermes itself does not remember the routes it sent over or removed from a 
 This means it assumes that a given route needs to be sent or removed from a daemon.
 However, those features (route reachability information storage, storage checks...) can be implemented at the adapter level (such as in the adapter's structs).
 
+## Documentation
+
+You will find in this README quick ways to build and run Hermes, which is a guide best suited for developers.
+For a getting started and more deployment options, read the documentation.
+It is made available at `localhost:3000` by running `mdbook serve` from the `docs/` directory.
+
+[Here](https://rust-lang.github.io/mdBook/guide/installation.html) is the official installation guide for mdbook.
+
 ## Deploying Hermes
 
 ### Environment variables
